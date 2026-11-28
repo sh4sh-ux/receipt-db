@@ -465,6 +465,7 @@ v2.32까지는 감시 폴더를 아예 분리해 두었지만(맥=`01_Personal/�
 - 영수증 ID는 기기 간 고유해야 한다(v2.95 — 순번만 쓰던 시절 폰·PC가 같은 ID를 만들어 사진이 덮이고 머지에서 사라졌다).
 - 완료 폴더 이동·업로드에 `autorename:true` 금지, 올리기 전 연결 먼저(위 「완료 폴더 규칙」, v4.04).
 - 스캔함은 "레코드 저장 → 파일 이동" 순서를 지킨다(아래 스캔함 섹션).
+- `sendReceiptsToDutchPay`는 Dropbox 연결과 무관하게 **항상 localStorage 봉투도 남기고**(v5.89) Dropbox 연결 시 거기에도 올린다 — 더치페이가 Dropbox 미연결이면 localStorage 봉투로만 가져온다. 전송 경로를 건드리면 영수증 앱 → `/dutch-pay/?from=receipt-db&batch=…` 열기 → 더치페이 그룹 생성까지 같은 출처 한 브라우저에서 끝까지 시험할 것(/receipt-db·/dutch-pay를 한 서버에 올려 Playwright로).
 - Dutch Pay 전송 항목(`sendReceiptsToDutchPay`)은 `members`·`watchers`·`treat`까지 보낸다(v3.99). 필드를 바꾸면 dutch-pay `_consumeReceiptDbTransfer`도 같이 본다.
 **레이아웃·CSS**
 - `.main-body`는 `overflow-x:hidden`(v4.26) — 세로 스크롤러는 `overflow-x`가 자동으로 auto가 돼, 1px만 삐져나와도 iOS에서 화면이 옆으로 밀린다(지출 추이 끝 막대 툴팁).
@@ -514,7 +515,7 @@ v2.32까지는 감시 폴더를 아예 분리해 두었지만(맥=`01_Personal/�
 - 문장 속 이름 뒤 조사(이/가·과/와)는 **`_psnJosa(이름,'이','가')`로 붙인다**(받침 기준) — '이'로 고정하지 말 것(v4.40, '어머니이 …').
 
 ## 현재 상태 (2026-10-29 기준)
-- **버전 `v5.88`**. GitHub `sh4sh-ux/receipt-db`(GitHub Pages 배포). v4.64~는 Claude Code 웹 세션, v4.85~v5.28(PR #120~#163)은 Codex가 작업했다 — 두 곳에서 번갈아 작업하므로 **시작할 때 `git fetch` 후 `origin/main`을 기준으로** 브랜치를 맞출 것(브랜치가 낡아 있었다).
+- **버전 `v5.89`**. GitHub `sh4sh-ux/receipt-db`(GitHub Pages 배포). v4.64~는 Claude Code 웹 세션, v4.85~v5.28(PR #120~#163)은 Codex가 작업했다 — 두 곳에서 번갈아 작업하므로 **시작할 때 `git fetch` 후 `origin/main`을 기준으로** 브랜치를 맞출 것(브랜치가 낡아 있었다).
 - 데이터: 실데이터 백업 기준(2026-09-27 점검) 영수증 151건(2025-03 ~ 2026-09), 사진 142장, 선불권 사용. 3,000건 가상 데이터에서도 목록 0.01초·검색 0.1초·사람 화면 0.4초(데스크탑).
 
 ### 작업 흐름 (Claude Code 웹 세션)
