@@ -59,7 +59,7 @@
 // 설치형 앱은 온라인에서 항상 최신 문서를 먼저 받고, 연결이 끊긴 경우에만
 // 버전별 앱 셸 캐시로 되돌아간다. 새 워커가 활성화되면 열린 옛 문서를 한 번만 자동 갱신한다.
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'||location.hostname==='127.0.0.1')){
-  const _swVersion='v5.87';
+  const _swVersion='v5.88';
   let _swRegistration=null,_swReloading=false;
   const _checkAppUpdate=async()=>{
     try{
@@ -3526,7 +3526,7 @@ body.picker-modal-open{overscroll-behavior:none;}
                 </div>
               </div>
               <div class="detail-info-photo addx-info-photo">
-                <input id="photoInp" type="file" accept="image/*" style="display:none;"/>
+                <input id="photoInp" type="file" accept="image/*" multiple style="display:none;"/>
                 <div class="photo-zone" id="photoZone">
                   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="M21 15l-5-5L5 21"/></svg>
                   <div class="photo-zone-text">사진 추가</div>
@@ -4871,7 +4871,7 @@ body.picker-modal-open{overscroll-behavior:none;}
 //   ⑧ 분담 칩 여백. ⑨ 참석 내역 인원/분담금 우측정렬. ⑩ 전역 tabular-nums(더치페이식 숫자·콤마 정렬).
 // v3.35 — 사람별 분담 정확도: 한턱(treat)·깍두기(splitExclude/제외) + '참석자별 분담'→'사람별 분담'(적응형
 //   부제) + 이름 클릭→인물 검색. 계산은 _receiptShare/_participantSplit 단일 진실원으로 통일.
-const APP_VERSION='v5.87';
+const APP_VERSION='v5.88';
 
 const _desktopPickerMq=window.matchMedia('(hover:hover) and (pointer:fine)');
 const THEME_STORAGE_KEY='receiptDbTheme';
@@ -8084,6 +8084,48 @@ function _autoTotal(){
 const _isTouch=('ontouchstart' in window)||navigator.maxTouchPoints>0;
 const _photoHint=_isTouch?'탭하여 카메라 또는 갤러리 열기':'클릭하거나 이미지를 드래그해서 추가';
 
+// 결제 뒤 추가 결제처럼 영수증이 여러 장이어도 기록은 1건 — 여러 장을 고르면 세로로 이어 붙여 사진 한 장으로 만든다
+// (더치페이 _stitchReceiptsVertical과 같은 방식: 폭은 가장 좁은 장에 맞추고 사이에 얇은 구분선, JPEG 출력).
+// 저장 구조(영수증 1건 = 사진 1장)는 그대로라 동기화·백업·완료 폴더 정리를 건드리지 않는다.
+async function _stitchPhotoFiles(files){
+  const urls=[],imgs=[];
+  try{
+    for(const f of files){
+      const u=URL.createObjectURL(f);urls.push(u);
+      imgs.push(await new Promise((res,rej)=>{const im=new Image();im.onload=()=>res(im);im.onerror=()=>rej(new Error('load'));im.src=u;}));
+    }
+    let W=Math.min(2000,...imgs.map(im=>im.naturalWidth||im.width));
+    const sizes=imgs.map(im=>({im,w:im.naturalWidth||im.width,h:im.naturalHeight||im.height}));
+    let GAP=Math.max(6,Math.round(W*0.012));
+    let totalH=sizes.reduce((a,x)=>a+Math.round(x.h*(W/x.w)),0)+GAP*(sizes.length-1);
+    const k=Math.min(1,Math.sqrt(16000000/(W*totalH)));   // iOS 캔버스 최대 면적(약 1,600만 화소) 보호
+    if(k<1){W=Math.floor(W*k);GAP=Math.max(6,Math.round(W*0.012));totalH=sizes.reduce((a,x)=>a+Math.round(x.h*(W/x.w)),0)+GAP*(sizes.length-1);}
+    const c=document.createElement('canvas');c.width=W;c.height=totalH;
+    const ctx=c.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,W,totalH);
+    let y=0;
+    sizes.forEach((x,i)=>{const h=Math.round(x.h*(W/x.w));ctx.drawImage(x.im,0,y,W,h);y+=h;if(i<sizes.length-1){ctx.fillStyle='#d8d8dd';ctx.fillRect(0,y+Math.floor(GAP/2)-1,W,2);y+=GAP;}});
+    const blob=await new Promise((res,rej)=>c.toBlob(b=>b?res(b):rej(new Error('blob')),'image/jpeg',0.85));
+    return new File([blob],`영수증_합침_${Date.now()}.jpg`,{type:'image/jpeg',lastModified:Date.now()});
+  }finally{urls.forEach(u=>URL.revokeObjectURL(u));}
+}
+async function _photoFilesToOne(fileList){
+  const fs=[...(fileList||[])].filter(f=>f&&f.type&&f.type.startsWith('image/'));
+  if(!fs.length)return null;
+  if(fs.length===1)return fs[0];
+  const use=fs.slice(0,6);
+  const t=toast(`영수증 ${use.length}장을 한 장으로 합치는 중…`,{duration:12000});
+  try{
+    const f=await _stitchPhotoFiles(use);
+    if(t&&t.dismiss)t.dismiss();
+    toast(fs.length>use.length?`앞의 ${use.length}장만 한 장으로 합쳤어요`:`영수증 ${use.length}장을 한 장으로 합쳤어요`,{type:'success'});
+    return f;
+  }catch(e){
+    if(t&&t.dismiss)t.dismiss();
+    toast('사진을 합치지 못했어요. 한 장씩 골라주세요',{type:'error'});
+    return null;
+  }
+}
+
 function _applyPhoto(f){
   if(!f||!f.type.startsWith('image/'))return;
   if(pendingPhotoUrl){URL.revokeObjectURL(pendingPhotoUrl);}
@@ -8102,7 +8144,7 @@ function _applyPhoto(f){
 }
 
 photoZone.addEventListener('click',()=>photoInp.click());
-photoInp.addEventListener('change',()=>_applyPhoto(photoInp.files&&photoInp.files[0]));
+photoInp.addEventListener('change',async()=>{const f=await _photoFilesToOne(photoInp.files);if(f)_applyPhoto(f);});
 
 // 데스크탑 드래그&드롭
 ['dragenter','dragover'].forEach(ev=>photoZone.addEventListener(ev,e=>{
@@ -8115,7 +8157,7 @@ photoInp.addEventListener('change',()=>_applyPhoto(photoInp.files&&photoInp.file
 photoZone.addEventListener('drop',e=>{
   e.preventDefault();e.stopPropagation();
   photoZone.classList.remove('drag');
-  _applyPhoto(e.dataTransfer&&e.dataTransfer.files&&e.dataTransfer.files[0]);
+  _photoFilesToOne(e.dataTransfer&&e.dataTransfer.files).then(f=>{if(f)_applyPhoto(f);});
 });
 
 function clearPhoto(){
@@ -12247,7 +12289,7 @@ async function renderDetail(){
       <span class="mtg-row-chev" aria-hidden="true">›</span>
     </button>`:'';
   body.innerHTML=`
-    <input type="file" id="detailPhotoFile" accept="image/*" style="display:none;"/>
+    <input type="file" id="detailPhotoFile" accept="image/*" multiple style="display:none;"/>
     ${_receiptCheckAlertHtml(r)}
     <div class="detail-expense-block" aria-label="상세내역">
       <div class="det-hd-card" id="detailItemsHeader">
@@ -12366,8 +12408,9 @@ async function renderDetail(){
   if(addPb&&detailPhotoFile){
     addPb.addEventListener('click',e=>{e.stopPropagation();detailPhotoFile.click();});
     detailPhotoFile.addEventListener('change',async()=>{
-      const f=detailPhotoFile.files&&detailPhotoFile.files[0];
+      const picked=[...(detailPhotoFile.files||[])];
       detailPhotoFile.value='';
+      const f=await _photoFilesToOne(picked);
       if(!f)return;
       await _replaceReceiptImage(r,f);
     });
@@ -12488,8 +12531,8 @@ async function renderDetail(){
     }));
     dpArea.addEventListener('drop',async e=>{
       e.preventDefault();e.stopPropagation();dpArea.classList.remove('drag');
-      const f=e.dataTransfer&&e.dataTransfer.files&&e.dataTransfer.files[0];
-      if(!f||!f.type.startsWith('image/'))return;
+      const f=await _photoFilesToOne(e.dataTransfer&&e.dataTransfer.files);
+      if(!f)return;
       await _replaceReceiptImage(r,f);
     });
   }
