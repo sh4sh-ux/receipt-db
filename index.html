@@ -59,7 +59,7 @@
 // 설치형 앱은 온라인에서 항상 최신 문서를 먼저 받고, 연결이 끊긴 경우에만
 // 버전별 앱 셸 캐시로 되돌아간다. 새 워커가 활성화되면 열린 옛 문서를 한 번만 자동 갱신한다.
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'||location.hostname==='127.0.0.1')){
-  const _swVersion='v5.88';
+  const _swVersion='v5.89';
   let _swRegistration=null,_swReloading=false;
   const _checkAppUpdate=async()=>{
     try{
@@ -4871,7 +4871,7 @@ body.picker-modal-open{overscroll-behavior:none;}
 //   ⑧ 분담 칩 여백. ⑨ 참석 내역 인원/분담금 우측정렬. ⑩ 전역 tabular-nums(더치페이식 숫자·콤마 정렬).
 // v3.35 — 사람별 분담 정확도: 한턱(treat)·깍두기(splitExclude/제외) + '참석자별 분담'→'사람별 분담'(적응형
 //   부제) + 이름 클릭→인물 검색. 계산은 _receiptShare/_participantSplit 단일 진실원으로 통일.
-const APP_VERSION='v5.88';
+const APP_VERSION='v5.89';
 
 const _desktopPickerMq=window.matchMedia('(hover:hover) and (pointer:fine)');
 const THEME_STORAGE_KEY='receiptDbTheme';
@@ -5461,25 +5461,34 @@ async function sendReceiptsToDutchPay(records,{single=false}={}){
       }
     }
     const _photoN=entries.filter(e=>e.receiptImage).length;
+    const writeEnvelope=(withImg)=>{
+      const env={version:1,batchId,createdAt:now,entries:withImg?entries:entries.map(e=>Object.assign({},e,{receiptImage:''}))};
+      localStorage.setItem(DUTCH_PAY_TRANSFER_KEY,JSON.stringify(env));
+    };
+    // 같은 기기에서 더치페이를 열면 바로 읽을 수 있게 항상 이 기기 봉투도 남긴다(Dropbox 연결 여부와 무관).
+    // 더치페이가 Dropbox에 연결돼 있지 않거나 Dropbox 전송이 실패해도 '이동만 하고 내역이 안 들어오는' 일이 없게 한다.
+    let _localOk=false;
+    try{writeEnvelope(true);_localOk=true;}catch(quota){try{writeEnvelope(false);_localOk=true;}catch(_){}}
+    if(getMyName())localStorage.setItem(DUTCH_PAY_NAME_KEY,getMyName());
     if(useDbx){
       { const kb=Math.round(entries.reduce((n,e)=>n+(e.receiptImage||'').length,0)/1024);progress.update(kb>=100?`Dropbox로 보내고 있어요 · 사진 ${kb>=1024?(kb/1024).toFixed(1)+'MB':kb+'KB'}`:'Dropbox로 보내고 있어요…'); }
       const env={version:1,batchId,createdAt:now,entries};
       const ok=await _sendEnvelopeViaDropbox(env);
-      if(!ok){_cancelDutchPayHandoff(handoffWin);toast('더치페이로 보내지 못했어요 — Dropbox 연결을 확인하고 다시 시도해주세요',{type:'error',duration:5200});return false;}
+      if(!ok){
+        if(!_localOk){_cancelDutchPayHandoff(handoffWin);toast('더치페이로 보내지 못했어요 — Dropbox 연결을 확인하고 다시 시도해주세요',{type:'error',duration:5200});return false;}
+        progress.update('더치페이를 열고 있어요…');
+        _finishDutchPayHandoff(handoffWin,dutchUrl);
+        toast('Dropbox로는 보내지 못했어요 — 이 기기의 더치페이에만 전달돼요',{type:'warning',duration:5200});
+        return true;
+      }
       if(getMyName())localStorage.setItem(DUTCH_PAY_NAME_KEY,getMyName());
       progress.update('더치페이를 열고 있어요…');
       _finishDutchPayHandoff(handoffWin,dutchUrl);
       toast((single?'더치페이로 보냈어요 — 더치페이를 열면 들어가요':`영수증 ${sourceRecords.length}건을 더치페이로 보냈어요 — 더치페이를 열면 들어가요`)+(_photoN?` · 사진 ${_photoN}장`:''),{type:'success',duration:4200});
       return true;
     }
-    const writeEnvelope=(withImg)=>{
-      const env={version:1,batchId,createdAt:now,entries:withImg?entries:entries.map(e=>Object.assign({},e,{receiptImage:''}))};
-      localStorage.setItem(DUTCH_PAY_TRANSFER_KEY,JSON.stringify(env));
-    };
     progress.update('더치페이를 열고 있어요…');
-    // 이미지 포함본이 용량 초과면 이미지 없이 폴백(기존 동작)
-    try{writeEnvelope(true);}catch(quota){writeEnvelope(false);}
-    if(getMyName())localStorage.setItem(DUTCH_PAY_NAME_KEY,getMyName());
+    if(!_localOk)throw new Error('envelope');
     _finishDutchPayHandoff(handoffWin,dutchUrl);
     if(single)toast('더치페이로 영수증을 보냈어요',{type:'success'});
     else toast(`더치페이로 영수증 ${sourceRecords.length}건을 한 번에 보냈어요`,{type:'success'});
