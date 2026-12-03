@@ -59,7 +59,7 @@
 // 설치형 앱은 온라인에서 항상 최신 문서를 먼저 받고, 연결이 끊긴 경우에만
 // 버전별 앱 셸 캐시로 되돌아간다. 새 워커가 활성화되면 열린 옛 문서를 한 번만 자동 갱신한다.
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'||location.hostname==='127.0.0.1')){
-  const _swVersion='v5.89';
+  const _swVersion='v5.90';
   let _swRegistration=null,_swReloading=false;
   const _checkAppUpdate=async()=>{
     try{
@@ -379,6 +379,7 @@ svg{display:block;flex-shrink:0;}
 
 .detail-header-btn.primary.saved{border-color:var(--green);background:var(--green);color:#fff;}
 .detail-header-btn.dutch{display:flex;align-items:center;gap:6px;color:var(--blue-txt);}
+.detail-header-btn.cal{display:inline-flex;align-items:center;gap:6px;}
 .icon-btn{width:36px;height:36px;border:1px solid var(--sep2);border-radius:8px;background:var(--card);color:var(--label2);display:flex;align-items:center;justify-content:center;transition:all .12s;}
 .icon-btn:hover{background:var(--fill);color:var(--label);}
 .icon-btn.danger:hover{background:var(--red-bg);color:var(--red);border-color:var(--red);}
@@ -3365,6 +3366,10 @@ body.picker-modal-open{overscroll-behavior:none;}
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h10M7 12h7M7 17h4"/><path d="m16 15 3 3 3-3M19 18V9"/></svg>
               <span class="dutch-label">더치페이</span>
             </button>
+            <button class="detail-header-btn cal detail-desk-act" id="detailCalBtn" type="button" title="캘린더 일정(.ics)으로 내보내기">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M8 3v4M16 3v4M3.5 10h17"/></svg>
+              <span>캘린더</span>
+            </button>
             <div class="detail-header-save detail-desk-act" id="detailSaveBar">
               <button class="detail-header-btn" id="detailRevertBtn" type="button">되돌리기</button>
               <button class="detail-header-btn" id="detailCopyBtn" type="button" title="이 영수증을 새 영수증으로 복사(사진 제외)">복사</button>
@@ -4871,7 +4876,7 @@ body.picker-modal-open{overscroll-behavior:none;}
 //   ⑧ 분담 칩 여백. ⑨ 참석 내역 인원/분담금 우측정렬. ⑩ 전역 tabular-nums(더치페이식 숫자·콤마 정렬).
 // v3.35 — 사람별 분담 정확도: 한턱(treat)·깍두기(splitExclude/제외) + '참석자별 분담'→'사람별 분담'(적응형
 //   부제) + 이름 클릭→인물 검색. 계산은 _receiptShare/_participantSplit 단일 진실원으로 통일.
-const APP_VERSION='v5.89';
+const APP_VERSION='v5.90';
 
 const _desktopPickerMq=window.matchMedia('(hover:hover) and (pointer:fine)');
 const THEME_STORAGE_KEY='receiptDbTheme';
@@ -12664,6 +12669,7 @@ async function renderDetail(){
   document.getElementById('sendDutchPayBtn').onclick=()=>{ if(_mtgHasMeeting(r))_mtgOpenDutchScope(r); else sendReceiptToDutchPay(r); };
   document.getElementById('detailCopyBtn').textContent=r.isCopy?'복사본':'복사';
   document.getElementById('detailCopyBtn').onclick=()=>_duplicateReceipt(r);
+  document.getElementById('detailCalBtn').onclick=()=>_exportReceiptIcs(r);
   const _moreBtn=document.getElementById('detailMoreBtn');
   if(_moreBtn)_moreBtn.onclick=()=>_openDetailMoreMenu(r);
   const _mtgDetailRowBtn=document.getElementById('mtgDetailRow');
@@ -12707,6 +12713,51 @@ function _promptCopyText(r){
   const lines=(r.items||[]).map(it=>`${String(it.name||'').replace(/\|/g,'/')} | ${it.quantity||0} | ${fmtMoney(it.unitPrice||0)} | ${(it.amount||0)===0?'증정품':fmtMoney(it.amount)}`);
   return [header,...lines].join('\n');
 }
+// 캘린더 일정(.ics) 내보내기 — 네이버·구글·애플 캘린더가 가져온다. 외부 API 없음.
+function _icsEsc(t){return String(t==null?'':t).replace(/\\/g,'\\\\').replace(/\r?\n/g,'\\n').replace(/;/g,'\;').replace(/,/g,'\\,');}
+function _icsFold(line){
+  const enc=new TextEncoder(),out=[];let cur='',len=0;
+  for(const ch of line){const n=enc.encode(ch).length;if(len+n>74){out.push(cur);cur=' '+ch;len=1+n;}else{cur+=ch;len+=n;}}
+  out.push(cur);return out.join('\r\n');
+}
+function _receiptIcs(r){
+  const me=(typeof getMyName==='function'?getMyName():'')||'';
+  const others=[...new Set((r.participants||[]).map(n=>String(n||'').trim()).filter(n=>n&&n!==me))];
+  const title=others.length?others.join(', '):(r.store||'영수증');
+  const desc=_promptCopyText(r),treat=r.treat===true?desc.replace(/\]$/m,' / 한턱]'):desc;
+  const d=(r.date||_todayYMD()).replace(/-/g,'');
+  const tm=/^(\d{1,2}):(\d{2})$/.exec(r.time||'');
+  const pad=n=>String(n).padStart(2,'0');
+  const now=new Date().toISOString().replace(/[-:]/g,'').replace(/\.\d+/,'');
+  const L=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Receipt DB//KO','CALSCALE:GREGORIAN','METHOD:PUBLISH','BEGIN:VEVENT',
+    'UID:'+r.id+'@receipt-db','DTSTAMP:'+now];
+  if(tm){
+    const h=+tm[1],m=+tm[2],end=h*60+m+90,dd=new Date(Date.UTC(+d.slice(0,4),+d.slice(4,6)-1,+d.slice(6,8)));
+    if(end>=1440)dd.setUTCDate(dd.getUTCDate()+1);
+    const e=end%1440,ed=''+dd.getUTCFullYear()+pad(dd.getUTCMonth()+1)+pad(dd.getUTCDate());
+    L.push(`DTSTART;TZID=Asia/Seoul:${d}T${pad(h)}${pad(m)}00`,`DTEND;TZID=Asia/Seoul:${ed}T${pad(Math.floor(e/60))}${pad(e%60)}00`);
+  }else{
+    const dd=new Date(Date.UTC(+d.slice(0,4),+d.slice(4,6)-1,+d.slice(6,8)+1));
+    L.push('DTSTART;VALUE=DATE:'+d,'DTEND;VALUE=DATE:'+dd.getUTCFullYear()+pad(dd.getUTCMonth()+1)+pad(dd.getUTCDate()));
+  }
+  L.push('SUMMARY:'+_icsEsc(title),'LOCATION:'+_icsEsc(r.store||''),'DESCRIPTION:'+_icsEsc(treat),'END:VEVENT','END:VCALENDAR');
+  const tz=['BEGIN:VTIMEZONE','TZID:Asia/Seoul','BEGIN:STANDARD','DTSTART:19700101T000000','TZOFFSETFROM:+0900','TZOFFSETTO:+0900','TZNAME:KST','END:STANDARD','END:VTIMEZONE'];
+  L.splice(5,0,...tz);
+  return L.map(_icsFold).join('\r\n')+'\r\n';
+}
+async function _exportReceiptIcs(r){
+  if(!r)return;
+  const src=receipts.find(x=>x.id===r.id)||r;
+  const name=`${src.date||''}_${String(src.store||'영수증').replace(/[\\/:*?"<>|]/g,' ').trim()}.ics`;
+  const file=new File([_receiptIcs(src)],name,{type:'text/calendar'});
+  try{
+    if(/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent)&&navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file]});return;}
+  }catch(e){if(e&&e.name==='AbortError')return;}
+  const url=URL.createObjectURL(file),a=document.createElement('a');
+  a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),4000);
+  toast('캘린더 파일을 저장했어요 — 열면 일정에 추가돼요',{type:'success'});
+}
 async function _duplicateReceipt(r){
   if(!r)return;
   if(_detailDirty&&!confirm('저장하지 않은 수정은 복사되지 않아요. 저장된 내용으로 복사할까요?'))return;
@@ -12746,6 +12797,7 @@ function _openDetailMoreMenu(r){
       <button type="button" class="detail-more-item" id="dmDutch" role="menuitem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h10M7 12h7M7 17h4"/><path d="m16 15 3 3 3-3M19 18V9"/></svg>더치페이로 보내기</button>
       <button type="button" class="detail-more-item" id="dmDup" role="menuitem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/><path d="M14.5 12v5M12 14.5h5"/></svg>새 영수증으로 복사</button>
       <button type="button" class="detail-more-item" id="dmCopy" role="menuitem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>내용 복사</button>
+      <button type="button" class="detail-more-item" id="dmCal" role="menuitem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M8 3v4M16 3v4M3.5 10h17"/></svg>캘린더로 내보내기</button>
       <button type="button" class="detail-more-item" id="dmRevert" role="menuitem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7v6h6"/><path d="M3.5 13a9 9 0 1 0 2.6-7.6L3 8"/></svg>되돌리기</button>
       <button type="button" class="detail-more-item danger" id="dmDelete" role="menuitem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>삭제</button>
     </div>`;
@@ -12753,6 +12805,7 @@ function _openDetailMoreMenu(r){
   card.querySelector('#dmDutch').onclick=()=>{close();document.getElementById('sendDutchPayBtn')?.click();};
   card.querySelector('#dmDup').onclick=()=>{close();_duplicateReceipt(r);};
   card.querySelector('#dmCopy').onclick=()=>{close();_copyReceiptText(r);};
+  card.querySelector('#dmCal').onclick=()=>{close();_exportReceiptIcs(r);};
   card.querySelector('#dmRevert').onclick=()=>{close();document.getElementById('detailRevertBtn')?.click();};
   card.querySelector('#dmDelete').onclick=()=>{close();document.getElementById('detailDeleteBtn')?.click();};
 }
