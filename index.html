@@ -59,7 +59,7 @@
 // 설치형 앱은 온라인에서 항상 최신 문서를 먼저 받고, 연결이 끊긴 경우에만
 // 버전별 앱 셸 캐시로 되돌아간다. 새 워커가 활성화되면 열린 옛 문서를 한 번만 자동 갱신한다.
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'||location.hostname==='127.0.0.1')){
-  const _swVersion='v5.90';
+  const _swVersion='v5.91';
   let _swRegistration=null,_swReloading=false;
   const _checkAppUpdate=async()=>{
     try{
@@ -4876,7 +4876,7 @@ body.picker-modal-open{overscroll-behavior:none;}
 //   ⑧ 분담 칩 여백. ⑨ 참석 내역 인원/분담금 우측정렬. ⑩ 전역 tabular-nums(더치페이식 숫자·콤마 정렬).
 // v3.35 — 사람별 분담 정확도: 한턱(treat)·깍두기(splitExclude/제외) + '참석자별 분담'→'사람별 분담'(적응형
 //   부제) + 이름 클릭→인물 검색. 계산은 _receiptShare/_participantSplit 단일 진실원으로 통일.
-const APP_VERSION='v5.90';
+const APP_VERSION='v5.91';
 
 const _desktopPickerMq=window.matchMedia('(hover:hover) and (pointer:fine)');
 const THEME_STORAGE_KEY='receiptDbTheme';
@@ -6109,6 +6109,7 @@ const GPT_PROMPT=`이 영수증을 정확히 아래 형식으로만 정리해줘
 - 총액은 상품 합계가 아니라 할인·쿠폰·포인트 등을 반영한 실제 최종 결제금액으로 적어줘.
 - 품목명, 옵션(사이즈 포함), 단가가 모두 같은 상품이 여러 줄이면 반드시 한 줄로 합쳐줘.
 - 같은 상품을 합칠 때 수량은 합산하고 금액은 단가 × 수량으로 계산해줘.
+- 금액을 수량으로 나누어 떨어지면 단가 = 금액 ÷ 수량으로 적고, 나누어 떨어지지 않으면(예: 6개 18,130원) 수량 1·단가 = 금액으로 한 줄에 합치고 품목명 뒤에 개수를 붙여줘(예: 오렌지 6개 | 1 | 18,130 | 18,130).
 - 같은 상품이라도 옵션·사이즈·단가 중 하나라도 다르면 별도 행으로 유지해줘.
 - 할인/쿠폰/포인트 사용은 별도 행으로 적고 단가와 금액에 음수(-)를 붙여줘.
 - 품목 금액 합계(할인 포함)가 총액과 일치하는지 마지막에 스스로 검산한 뒤 출력해줘.
@@ -6200,7 +6201,13 @@ function parseReceiptText(raw){
         // 이름 비어있어도 살림 — 폼에서 직접 채울 수 있게 (노래방·주유·병원 같이 품목명 없는 영수증 대응)
         // 단, 모두 0이면 제외 (완전히 빈 라인)
         if(name||amount||unitPrice||quantity>1){
-          out.items.push({name,quantity,unitPrice,amount,category:''});
+          const it={name,quantity,unitPrice,amount,category:''};
+          // 수량×단가가 금액과 어긋날 때: 나누어 떨어지면 단가를 맞추고, 아니면 수량 1·단가=금액 한 줄로 합친다(원 단위 정수만 쓰기 위해)
+          if(quantity>1&&unitPrice>0&&amount!==0&&Math.round(quantity*unitPrice)!==amount){
+            if(amount%quantity===0)it.unitPrice=amount/quantity;
+            else{it.name=name&&!name.includes(quantity+'개')?`${name} ${quantity}개`:name;it.quantity=1;it.unitPrice=amount;}
+          }
+          out.items.push(it);
         }
       }
     }
