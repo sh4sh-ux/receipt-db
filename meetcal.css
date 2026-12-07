@@ -7,7 +7,7 @@
 .mcal-sug{position:absolute;left:0;right:0;top:100%;margin-top:6px;z-index:30;background:var(--card);border:1px solid var(--sep2);border-radius:var(--rm);box-shadow:0 8px 28px rgba(0,0,0,.14);overflow:hidden}
 .mcal-sug[hidden]{display:none}
 .mcal-sg{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--sep);background:none;color:var(--label);font:inherit;font-size:13px;padding:10px 14px;cursor:pointer}
-.mcal-sg:last-child{border-bottom:0}.mcal-sg:hover{background:var(--fill)}
+.mcal-sg:last-child{border-bottom:0}
 .mcal-sg-none{padding:10px 14px;font-size:12.5px;color:var(--label3)}
 .mcal-chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px}.mcal-chips:empty{display:none}
 .mcal-chip{display:inline-flex;align-items:center;gap:4px;height:28px;padding:0 4px 0 11px;border-radius:999px;background:var(--blue-bg);color:var(--blue-txt);font-size:12.5px;font-weight:600}
@@ -22,7 +22,6 @@
 .mcal-c.out{cursor:default}.mcal-c.out .mcal-n{opacity:.4}
 .mcal-c.pc{min-height:88px;align-items:stretch;border-left:1px solid var(--sep);padding:5px 6px 5px 5px}
 .mcal-c.pc:nth-child(7n+1){border-left:0;padding-left:6px}
-.mcal-c:not(.out):hover{background:var(--fill)}
 .mcal-c.sel{background:var(--blue-bg)}
 .mcal-n{font-size:13px;font-weight:600}
 .mcal-c.sun .mcal-n{color:var(--red)}.mcal-c.sat .mcal-n{color:var(--blue)}
@@ -52,7 +51,8 @@
 .mcal-full span{display:inline-block;white-space:nowrap;margin-right:6px}
 .mcal-full span:not(:last-child)::after{content:' ·';color:var(--label3)}
 .mcal-dc .dpx-rc-item-row{cursor:pointer}
-.mcal-dc .dpx-rc-item-row:hover{background:var(--fill)}
+/* 누르는 기기(폰)에선 :hover가 손가락을 뗀 뒤에도 남아 칸이 회색으로 굳는다 → 마우스가 있는 기기에서만 */
+@media(hover:hover){.mcal-sg:hover,.mcal-c:not(.out):hover,.mcal-dc .dpx-rc-item-row:hover{background:var(--fill)}}
 /* PC: 검색칸을 왼쪽 패널 검색칸과 같은 높이(헤더 선 바로 아래)에 두고 월 이동은 그 아래로 */
 @media(min-width:781px){
   .mcal{display:flex;flex-direction:column;padding-top:0}

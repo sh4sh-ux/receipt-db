@@ -139,6 +139,18 @@ function mcalFit(){
 }
 function mcalPaintAll(){mcalPaintChips();mcalPaintGrid();mcalPaintPanel();}
 
+// 폰: 날짜 카드가 아래 탭바에 가려질 때만 최소한으로 올린다(달력 머리가 헤더 밑으로 잘려 들어가지 않게 — 카드 머리가 화면 중간쯤에 오면 멈춤)
+function mcalRevealPanel(){
+  const pn=document.getElementById('mcalPanel');if(!pn)return;
+  let sc=pn.parentElement;while(sc&&!(sc.scrollHeight>sc.clientHeight+1&&/(auto|scroll)/.test(getComputedStyle(sc).overflowY)))sc=sc.parentElement;
+  if(!sc)return;
+  const room=window.innerHeight-90,top=pn.getBoundingClientRect().top;       // 90 = 아래 탭바
+  if(top<room-160)return;                                                  // 카드 머리가 이미 충분히 보임
+  const hd=[...document.querySelectorAll('.main-top')].find(e=>e.getClientRects().length),hb=hd?hd.getBoundingClientRect().bottom:0;
+  const cal=document.querySelector('.dpx-hist-month-nav'),limit=cal?cal.getBoundingClientRect().top-hb:0; // 달력 머리는 헤더 밑으로 못 들어가게
+  const want=top-(room-160);
+  sc.scrollBy({top:Math.min(want,Math.max(0,limit)),behavior:'smooth'});
+}
 function mcalMove(delta){
   _MCAL.rc.clear();
   const [y,m]=_MCAL.ym.split('-').map(Number);
@@ -198,7 +210,7 @@ function mcalOpen(){
     let t;
     if((t=e.target.closest('[data-mcal-mv]'))){mcalMove(+t.dataset.mcalMv);return;}
     if(e.target.closest('[data-mcal-today]')){const n=_todayYMD();_MCAL.ym=n.slice(0,7);_MCAL.sel='';_MCAL.rc.clear();mcalPaintGrid();mcalPaintPanel();return;}
-    if((t=e.target.closest('[data-mcal-d]'))){_MCAL.rc.clear();_MCAL.sel=_MCAL.sel===t.dataset.mcalD?'':t.dataset.mcalD;mcalPaintGrid();mcalPaintPanel();if(_MCAL.sel&&_isMobileLayout())document.getElementById('mcalPanel')?.scrollIntoView({block:'nearest',behavior:'smooth'});return;} // 같은 날을 다시 누르면 월 요약으로 // 폰: 아래 목록이 화면에 들어오게
+    if((t=e.target.closest('[data-mcal-d]'))){_MCAL.rc.clear();_MCAL.sel=_MCAL.sel===t.dataset.mcalD?'':t.dataset.mcalD;mcalPaintGrid();mcalPaintPanel();if(_MCAL.sel&&_isMobileLayout())mcalRevealPanel();return;} // 같은 날을 다시 누르면 월 요약으로 // 폰: 아래 목록이 화면에 들어오게
     if(e.target.closest('[data-mcal-qx]')){const q=document.getElementById('mcalQ');if(q){q.value='';q.focus();}mcalSuggest('');return;} // 입력칸 ✕ = 쓴 글자 지우기
     if((t=e.target.closest('[data-mcal-add]'))){mcalAdd(t.dataset.mcalAdd);return;}
     if((t=e.target.closest('[data-mcal-rm]'))){_MCAL.filt=_MCAL.filt.filter(n=>n!==t.dataset.mcalRm);mcalPaintAll();return;}
