@@ -59,7 +59,7 @@
 // 설치형 앱은 온라인에서 항상 최신 문서를 먼저 받고, 연결이 끊긴 경우에만
 // 버전별 앱 셸 캐시로 되돌아간다. 새 워커가 활성화되면 열린 옛 문서를 한 번만 자동 갱신한다.
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'||location.hostname==='127.0.0.1')){
-  const _swVersion='v5.92';
+  const _swVersion='v5.93';
   let _swRegistration=null,_swReloading=false;
   const _checkAppUpdate=async()=>{
     try{
@@ -4876,7 +4876,7 @@ body.picker-modal-open{overscroll-behavior:none;}
 //   ⑧ 분담 칩 여백. ⑨ 참석 내역 인원/분담금 우측정렬. ⑩ 전역 tabular-nums(더치페이식 숫자·콤마 정렬).
 // v3.35 — 사람별 분담 정확도: 한턱(treat)·깍두기(splitExclude/제외) + '참석자별 분담'→'사람별 분담'(적응형
 //   부제) + 이름 클릭→인물 검색. 계산은 _receiptShare/_participantSplit 단일 진실원으로 통일.
-const APP_VERSION='v5.92';
+const APP_VERSION='v5.93';
 
 const _desktopPickerMq=window.matchMedia('(hover:hover) and (pointer:fine)');
 const THEME_STORAGE_KEY='receiptDbTheme';
@@ -9970,14 +9970,16 @@ function _openPersonDetail(type,initFilter){
       foot:()=>({label:'합계', amount:tot})});
   }else if(type==='paid'||type==='treatn'){
     const me=d.me, tog=d.together||[];
-    const scoped={all:tog,duo:tog.filter(r=>receiptPeople(r).size===2),grp:tog.filter(r=>receiptPeople(r).size>2)};
+    // 요약 카드와 같은 월·범위의 영수증(카드 금액 = 창 합계). 사람 화면 밖에서 열릴 일은 없다.
+    const scoped={all:_dpxPeriodRecs('all'),duo:_dpxPeriodRecs('duo'),grp:_dpxPeriodRecs('grp')};
     const F=[{key:'all',label:'전체'},{key:'duo',label:'단둘이'},{key:'grp',label:'여럿이'}];
     const who=n=>n+_psnJosa(n,'이','가');
     const barOf=r=>{const pb=normalizeName(r.paidBy);return pb===nm?'t':pb===me?'m':'n';};
     if(type==='paid'){
       const shares=r=>{const m=_splitShareMap(r);return [m.get(nm)||0,m.get(me)||0];};
       const tot=k=>scoped[k].reduce((a,r)=>{const [x,y]=shares(r);return [a[0]+x,a[1]+y];},[0,0]);
-      _pdShell({title:'결제 밸런스', subtitle:'정산 후 실제로 낸 돈 · 1/N, 한턱은 낸 사람', defaultFilter:'all', filters:F,
+      const perP=_psnDpx.all?'전체 기간':`${_psnDpx.ym.slice(0,4)}년 ${+_psnDpx.ym.slice(5)}월`;
+      _pdShell({title:'결제 밸런스', subtitle:`정산 후 실제로 낸 돈 · 1/N, 한턱은 낸 사람 · ${perP}`, defaultFilter:'all', filters:F,
         metaExtraHtml:'',
         rows:k=>sortD(scoped[k]).map(r=>{const [x,y]=shares(r);return {r, bar:barOf(r), rightHtml:`${fmtMoney(r.total||0)}원`,
           subHtml:[escapeHtml(fmtDateKor(r.date)),`${escapeHtml(nm)} <span class="pa-t">${fmtMoney(x)}원</span>`,`${escapeHtml(me)} <span class="pa-m">${fmtMoney(y)}원</span>`,`${receiptPeople(r).size}명`,r.treat?escapeHtml(payer(r))+' 한턱':''].filter(Boolean).join(' · ')};}),

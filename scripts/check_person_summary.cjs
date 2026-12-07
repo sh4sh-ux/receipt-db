@@ -71,6 +71,19 @@ const ok=(name,cond,extra)=>{if(!cond)fails.push(name+(extra?` (${extra})`:''));
         ok(tag+name+' 열림',re.test(await txt('.mtg-sheet .mtg-sheet-title')||''));
         await p.keyboard.press('Escape');await p.waitForTimeout(350);
       }
+      // 지출 금액(결제 밸런스)을 누르면 창의 [사람 몫·나 몫] 합계 = 카드의 지출 금액(전체 기간·이전 달)
+      for(const mode of ['all','prev']){
+        if(mode==='prev'){await p.click('[data-dpx="all"]');await p.waitForTimeout(120);await p.click('[data-dpx="prev"]');await p.waitForTimeout(120);}
+        const vals=await p.evaluate(()=>[...document.querySelectorAll('.dpx-hmn-spend-val')].map(e=>+e.textContent.replace(/[^\d]/g,'')));
+        const cols=await p.evaluate(()=>[...document.querySelectorAll('.dpx-hmn-stat-col[data-psnd="paid"]')].length);
+        for(let i=0;i<cols;i++){
+          await p.evaluate(i=>document.querySelectorAll('.dpx-hmn-stat-col[data-psnd="paid"] .dpx-hmn-stat-col-lbl')[i].click(),i);await p.waitForTimeout(400);
+          const ft=await p.evaluate(()=>((document.querySelector('.mtg-sheet .duo-drill-foot')||{textContent:''}).textContent.match(/[\d,]+(?=원)/g)||[]).map(x=>+x.replace(/,/g,'')));
+          ok(tag+'결제 밸런스 창 합계 = 카드 지출('+mode+')',ft.length>=2&&ft[0]===vals[1]&&ft[1]===vals[0]);
+          await p.keyboard.press('Escape');await p.waitForTimeout(350);
+        }
+      }
+      await p.click('[data-dpx="all"]');await p.waitForTimeout(120);
       // 🎉 한턱 금액을 누르면 그 금액(월·범위·누가)에 해당하는 영수증만 — 창 합계 = 칩 금액
       for(const mode of ['all','prev']){
         if(mode==='prev'){await p.click('[data-dpx="all"]');await p.waitForTimeout(120);await p.click('[data-dpx="prev"]');await p.waitForTimeout(120);}
