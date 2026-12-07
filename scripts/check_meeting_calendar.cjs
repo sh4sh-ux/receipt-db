@@ -39,13 +39,26 @@ const ok=(name,cond,extra)=>{if(!cond)fails.push(name+(extra?` (${extra})`:''));
       await p.click('#personScope [data-mcal]');await p.waitForTimeout(500);
       ok(tag+'[만남] 칩 = 달력 열림',await cnt('#mcalRoot')===1&&await cnt('#mcalGrid .mcal-c')>=28);
       ok(tag+'월 라벨',(await txt('#mcalLabel'))===`${+ym.slice(0,4)}년 ${+ym.slice(5)}월`);
-      const days=await p.evaluate(()=>[...document.querySelectorAll('#mcalGrid .mcal-c[data-mcal-d]')].filter(e=>e.querySelector('.mcal-ev,.mcal-dot')).map(e=>+e.dataset.mcalD.slice(8)));
+      const days=await p.evaluate(()=>[...document.querySelectorAll('#mcalGrid .mcal-c[data-mcal-d]')].filter(e=>e.querySelector('.mcal-ev')).map(e=>+e.dataset.mcalD.slice(8)));
       ok(tag+'만난 날 = 4·9·20일(5일은 시작일 4일에 합쳐짐)',JSON.stringify(days)==='[4,9,20]',JSON.stringify(days));
       if(w>780){
         const evs=await p.evaluate(()=>[...document.querySelectorAll('#mcalGrid .mcal-ev')].map(e=>({t:e.textContent.trim(),title:e.title,cut:e.scrollWidth>e.clientWidth+1})));
         // 적은 순서 그대로(나도 적힌 자리), 3명까지 전부·4명부터 외 N명, 칸이 좁으면 첫 이름 외 N명, 잘리지 않음
+        ok(tag+'PC는 전환 버튼·목록 없음',await p.evaluate(()=>document.querySelector('#mcalVseg').getClientRects().length===0&&document.querySelector('#mcalList').getClientRects().length===0));
         ok(tag+'PC 칸 이름: 영수증 순서·3명까지 전부·4명부터 외 N명·잘림 없음',evs.length===3&&evs[0].t==='조상현, 이영환'&&evs[0].title==='조상현, 이영환'&&/^신유철( 외 2명|, 박정호, 조상현|, 조상현, 박정호)$/.test(evs[1].t)||(evs.length===3&&evs[0].t==='조상현, 이영환'&&/외 2명|, /.test(evs[1].t))&&/ 외 [67]명$/.test(evs[2].t)&&evs.every(e=>!e.cut),JSON.stringify(evs));
-      }else ok(tag+'폰 칸은 점',await cnt('#mcalGrid .mcal-dot')===3&&await cnt('#mcalGrid .mcal-ev')===0);
+      }else{
+        const chips=await p.evaluate(()=>[...document.querySelectorAll('#mcalGrid .mcal-ev')].map(e=>e.textContent.trim()));
+        ok(tag+'폰 칸: 나 뺀 첫 이름+나머지 수',JSON.stringify(chips)==='["이영환","신유철+1","신유철+6"]'&&await cnt('#mcalGrid .mcal-dot')===0,JSON.stringify(chips));
+        ok(tag+'폰 [달력|목록] 전환 버튼 보임',await p.evaluate(()=>document.querySelector('#mcalVseg').getClientRects().length>0));
+        await p.click('#mcalVseg [data-mcal-view="list"]');await p.waitForTimeout(150);
+        const lst=await p.evaluate(()=>({calHidden:document.querySelector('.mcal-cal').getClientRects().length===0,rows:[...document.querySelectorAll('#mcalList .mcal-li')].map(e=>e.textContent.replace(/\s+/g,' ').trim())}));
+        ok(tag+'목록: 달력 숨김·날짜순 3줄(이름 전부·금액)',lst.calHidden&&lst.rows.length===3&&/^\d+\/4\(.\)조상현, 이영환1,003,000원$/.test(lst.rows[0])&&/조상현, 신유철, 이영환, 이정환, 박정호, 김영석, 이종현, 지유정498,000원$/.test(lst.rows[2]),JSON.stringify(lst.rows));
+        await p.click('#mcalList .mcal-li:nth-child(1)');await p.waitForTimeout(250);
+        ok(tag+'목록 줄 누르면 그날 카드',await cnt('#mcalPanel .mcal-dc')===1&&await p.evaluate(()=>document.querySelector('#mcalList .mcal-li.sel')!==null));
+        await p.click('#mcalVseg [data-mcal-view="cal"]');await p.waitForTimeout(150);
+        ok(tag+'달력으로 돌아옴',await p.evaluate(()=>document.querySelector('.mcal-cal').getClientRects().length>0));
+        await p.evaluate(()=>{_MCAL.sel='';mcalPaintGrid();mcalPaintPanel();}); // 뒤 검사가 날짜를 처음부터 누르도록 되돌림
+      }
       // 처음엔 월 요약 카드(날짜를 고르기 전) — 만남 3회·함께한 사람 7명·총 지출
       const sum=await p.evaluate(()=>document.getElementById('mainSub').textContent.trim());
       ok(tag+'헤더 부제: 만남 3회·7명·1,641,000원',/만남 3회 · 7명 · 1,641,000원/.test(sum),sum);
@@ -62,14 +75,14 @@ const ok=(name,cond,extra)=>{if(!cond)fails.push(name+(extra?` (${extra})`:''));
       ok(tag+'참석자 이름 시작 = 가게 이름 시작(같은 세로선)',alg[0]===alg[1],JSON.stringify(alg));
       ok(tag+'4일 참석자(나 포함, 영수증에 적은 순서)',panel.pn==='조상현 · 이영환',panel.pn);
       ok(tag+'4일 합계 = 1,003,000원',panel.tot==='1,003,000원',panel.tot);
-      ok(tag+'4일 차수 3줄·시간·자정 넘김 날짜',panel.rows.length===3&&/늘푸른정육식당.*1차 · 20:33.*110,000원/.test(panel.rows[0])&&/축제 노래연습장.*3차 · \d+\/5 05:41.*850,000원/.test(panel.rows[2]),JSON.stringify(panel.rows));
+      ok(tag+'4일 3줄: 결제 알약 오른쪽에 시간(차수 없음)·자정 넘김 날짜·참석자 줄',panel.rows.length===3&&/늘푸른정육식당조상현 결제20:33조상현, 이영환110,000원/.test(panel.rows[0])&&/축제 노래연습장조상현 결제\d+\/5 05:41조상현, 이영환850,000원/.test(panel.rows[2])&&!/차/.test(panel.rows.join('')),JSON.stringify(panel.rows));
       // 같은 날짜를 다시 누르면 월 요약으로
       await p.click(`#mcalGrid [data-mcal-d="${ym}-04"]`);await p.waitForTimeout(150);
       ok(tag+'같은 날 다시 누르면 월 요약',await cnt('#mcalPanel .psn-places')===1);
       await p.click(`#mcalGrid [data-mcal-d="${ym}-04"]`);await p.waitForTimeout(150);
       // 9일: 차수 없는 한 건
       await p.click(`#mcalGrid [data-mcal-d="${ym}-09"]`);await p.waitForTimeout(200);
-      ok(tag+'한 건짜리는 차수 열 없음',await cnt('#mcalPanel .dpx-rc-item-row')===1&&!/차/.test(await txt('#mcalPanel .dpx-rc-item-meta')||''));
+      ok(tag+'한 건짜리도 차수 없음',await cnt('#mcalPanel .dpx-rc-item-row')===1&&!/차/.test(await txt('#mcalPanel .dpx-rc-item-meta')||''));
       // 20일: 8명
       await p.click(`#mcalGrid [data-mcal-d="${ym}-20"]`);await p.waitForTimeout(250);
       const collapsed=await cnt('#mcalPanel .mcal-tg');
@@ -96,7 +109,7 @@ const ok=(name,cond,extra)=>{if(!cond)fails.push(name+(extra?` (${extra})`:''));
       ok(tag+'✕ = 글자 지움·제안 닫힘',await p.evaluate(()=>document.getElementById('mcalQ').value==='' && !document.querySelector('[data-mcal-qx]').classList.contains('vis') && document.getElementById('mcalSug').hidden));
       await p.fill('#mcalQ','박');await p.waitForTimeout(150);
       await p.click('#mcalSug [data-mcal-add]');await p.waitForTimeout(250);
-      const dayF=await p.evaluate(()=>[...document.querySelectorAll('#mcalGrid .mcal-c[data-mcal-d]')].filter(e=>e.querySelector('.mcal-ev,.mcal-dot')).map(e=>+e.dataset.mcalD.slice(8)));
+      const dayF=await p.evaluate(()=>[...document.querySelectorAll('#mcalGrid .mcal-c[data-mcal-d]')].filter(e=>e.querySelector('.mcal-ev')).map(e=>+e.dataset.mcalD.slice(8)));
       ok(tag+'박정호만 = 9·20일',JSON.stringify(dayF)==='[9,20]',JSON.stringify(dayF));
       await p.click('[data-mcal-clr]');await p.waitForTimeout(150);
       // 영수증 열기 → 뒤로 = 달력
@@ -104,11 +117,11 @@ const ok=(name,cond,extra)=>{if(!cond)fails.push(name+(extra?` (${extra})`:''));
       // 줄을 누르면 품목 표가 펼쳐지고(영수증 화면으로 가지 않음), 다시 누르면 접힘, 표 안 '영수증 ›'이 영수증을 연다
       const vis=()=>p.evaluate(()=>{const w=document.querySelector('#mcalPanel .dpx-rc-receipt-wrap');return !!w&&w.classList.contains('dpx-open')&&w.getClientRects().length>0;});
       ok(tag+'처음엔 품목 표 접힘',!(await vis()));
-      await p.click('#mcalPanel [data-mcal-rc]');await p.waitForTimeout(200);
+      await p.click('#mcalPanel [data-dpx="rcpt"]');await p.waitForTimeout(200);
       ok(tag+'줄 누르면 품목 표 펼침(영수증 화면 아님)',(await vis())&&await p.evaluate(()=>document.getElementById('mcalRoot')!==null));
-      await p.click('#mcalPanel [data-mcal-rc]');await p.waitForTimeout(200);
+      await p.click('#mcalPanel [data-dpx="rcpt"]');await p.waitForTimeout(200);
       ok(tag+'다시 누르면 접힘',!(await vis()));
-      await p.click('#mcalPanel [data-mcal-rc]');await p.waitForTimeout(200);
+      await p.click('#mcalPanel [data-dpx="rcpt"]');await p.waitForTimeout(200);
       await p.click('#mcalPanel .dpx-rc-foot-link');await p.waitForTimeout(700);
       ok(tag+'차수 줄 = 영수증 상세',await p.evaluate(()=>/^rec_a/.test(selectedId||'')));
       ok(tag+'뒤로 글자 = 만남',/만남/.test(await txt('#backToSummaryBtn')||''));
