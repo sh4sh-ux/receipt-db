@@ -109,9 +109,8 @@ function mcalPaintPanel(){
   const wd=_MCAL_W[new Date(y,m-1,d).getDay()];
   if(!us.length){box.innerHTML=`<div class="mcal-empty">${m}월 ${d}일(${wd})은 만남이 없어요.</div>`;return;}
   box.innerHTML=`<div class="dpx-record-list">`+us.map((u,ui)=>{
-    const ord=u.recs.length>=2;
     // 지출 내역 줄·품목 표 = 사람 탭 기록 카드(더치페이 기록 카드)와 같은 함수(_dpxRowsHtml) — 줄마다 결제자·참석자, 눌러서 품목 표
-    const rows=_dpxRowsHtml({id:u.id,recs:u.recs},_MCAL.dpx,{lbl:(r,i)=>[ord?`${i+1}차`:'',_mcalRecTime(r,u)].filter(Boolean).join(' · ')});
+    const rows=_dpxRowsHtml({id:u.id,recs:u.recs},_MCAL.dpx,{time:r=>_mcalRecTime(r,u)});
     return `<div class="dpx-record-card mcal-dc"><div class="mcal-dh">${ui===0?`<div class="dpx-rc-date">${m}월 ${d}일 (${wd})${us.length>1?` · 만남 ${us.length}회`:''}</div>`:''}<div class="mcal-pr" data-k="${escapeHtml(u.id)}" data-names="${escapeHtml(u.names.join('|'))}"><div class="mcal-pn"><span class="mcal-l">참석자</span><span class="mcal-nm">${escapeHtml(u.names.join(' · '))}</span></div><div class="dpx-rc-total">${fmtMoney(u.total)}원</div></div><div class="mcal-fullbox"></div></div>${rows}</div>`;
   }).join('')+`</div>`;
   mcalFit();

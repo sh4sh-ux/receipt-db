@@ -62,14 +62,14 @@ const ok=(name,cond,extra)=>{if(!cond)fails.push(name+(extra?` (${extra})`:''));
       ok(tag+'참석자 이름 시작 = 가게 이름 시작(같은 세로선)',alg[0]===alg[1],JSON.stringify(alg));
       ok(tag+'4일 참석자(나 포함, 영수증에 적은 순서)',panel.pn==='조상현 · 이영환',panel.pn);
       ok(tag+'4일 합계 = 1,003,000원',panel.tot==='1,003,000원',panel.tot);
-      ok(tag+'4일 차수 3줄·시간·자정 넘김 날짜',panel.rows.length===3&&/늘푸른정육식당.*1차 · 20:33.*110,000원/.test(panel.rows[0])&&/축제 노래연습장.*3차 · \d+\/5 05:41.*850,000원/.test(panel.rows[2]),JSON.stringify(panel.rows));
+      ok(tag+'4일 3줄: 결제 알약 오른쪽에 시간(차수 없음)·자정 넘김 날짜·참석자 줄',panel.rows.length===3&&/늘푸른정육식당조상현 결제20:33조상현, 이영환110,000원/.test(panel.rows[0])&&/축제 노래연습장조상현 결제\d+\/5 05:41조상현, 이영환850,000원/.test(panel.rows[2])&&!/차/.test(panel.rows.join('')),JSON.stringify(panel.rows));
       // 같은 날짜를 다시 누르면 월 요약으로
       await p.click(`#mcalGrid [data-mcal-d="${ym}-04"]`);await p.waitForTimeout(150);
       ok(tag+'같은 날 다시 누르면 월 요약',await cnt('#mcalPanel .psn-places')===1);
       await p.click(`#mcalGrid [data-mcal-d="${ym}-04"]`);await p.waitForTimeout(150);
       // 9일: 차수 없는 한 건
       await p.click(`#mcalGrid [data-mcal-d="${ym}-09"]`);await p.waitForTimeout(200);
-      ok(tag+'한 건짜리는 차수 열 없음',await cnt('#mcalPanel .dpx-rc-item-row')===1&&!/차/.test(await txt('#mcalPanel .dpx-rc-item-meta')||''));
+      ok(tag+'한 건짜리도 차수 없음',await cnt('#mcalPanel .dpx-rc-item-row')===1&&!/차/.test(await txt('#mcalPanel .dpx-rc-item-meta')||''));
       // 20일: 8명
       await p.click(`#mcalGrid [data-mcal-d="${ym}-20"]`);await p.waitForTimeout(250);
       const collapsed=await cnt('#mcalPanel .mcal-tg');
