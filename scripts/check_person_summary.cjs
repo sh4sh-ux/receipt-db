@@ -94,10 +94,27 @@ const ok=(name,cond,extra)=>{if(!cond)fails.push(name+(extra?` (${extra})`:''));
           await p.evaluate(i=>document.querySelectorAll('.dpx-hmn-treat[data-psnd="treatn"]')[i].click(),i);await p.waitForTimeout(400);
           const foot=await p.evaluate(()=>+((document.querySelector('.mtg-sheet .duo-drill-foot')||{textContent:''}).textContent.replace(/[^\d]/g,'')));
           ok(tag+'한턱 창 합계 = 칩 금액('+mode+' #'+i+')',foot===chip&&chip>0);
+          // 제3자(나·상대 말고 낸 사람)가 결제한 줄은 회색 점 — 빈 자리가 아니다
+          const dots=await p.evaluate(()=>[...document.querySelectorAll('.mtg-sheet .pd-row.pb-n')].map(r=>{const c=getComputedStyle(r,'::before');return c.width==='7px'&&c.backgroundColor!=='rgba(0, 0, 0, 0)';}));
+          ok(tag+'제3자 결제 줄에 점('+mode+' #'+i+')',dots.every(Boolean));
           await p.keyboard.press('Escape');await p.waitForTimeout(350);
         }
       }
       await p.click('[data-dpx="all"]');await p.waitForTimeout(120);
+      // 제3자 결제 줄(.pb-n) = 회색 점 + 범례 '제3자 결제'(합성 줄로 확인 — 시험 데이터에 제3자 한턱이 없다)
+      await p.evaluate(()=>{const r={id:'x_pbn',date:'2026-10-01',store:'제3자 가게',total:1000,paidBy:'제3자',participants:[]};
+        _openPersonDetailShell({legend:['가','나'],title:'t',subtitle:'',rows:()=>[{r,bar:'n',rightHtml:'1,000원',subHtml:'x'},{r,bar:'t',rightHtml:'1,000원',subHtml:'y'}],foot:()=>({label:'합계',amount:2000}),initFilter:'all',navCtx:{kind:'pd',type:'treatn'}});});
+      await p.waitForTimeout(400);
+      ok(tag+'제3자 결제 줄 회색 점',await p.evaluate(()=>{const r=document.querySelector('.mtg-sheet .pd-row.pb-n');if(!r)return false;const c=getComputedStyle(r,'::before');return c.width==='7px'&&c.backgroundColor!=='rgba(0, 0, 0, 0)';}));
+      ok(tag+'범례에 제3자 결제',/제3자 결제/.test(await txt('.mtg-sheet .mtl-lg')||''));
+      await p.keyboard.press('Escape');await p.waitForTimeout(350);
+      // 범례(○○ 결제)는 PC·폰 모두 전체·단둘이·여럿이 칩과 같은 줄(폰은 폭이 좁으면 아래 줄 — 390px 이상·제3자 항목 없을 때 확인)
+      await p.evaluate(()=>{const r={id:'x_lg',date:'2026-10-01',store:'가게',total:1000,paidBy:'가',participants:[]};
+        _openPersonDetailShell({legend:['이영환','조상현'],title:'t',subtitle:'',rows:()=>[{r,bar:'t',rightHtml:'1,000원',subHtml:'x'},{r,bar:'m',rightHtml:'1,000원',subHtml:'y'}],foot:()=>({label:'합계',amount:2000}),filters:[{key:'all',label:'전체'},{key:'duo',label:'단둘이'},{key:'grp',label:'여럿이'}],defaultFilter:'all',initFilter:'all',navCtx:{kind:'pd',type:'treatn'}});});
+      await p.waitForTimeout(400);
+      const lgRow=await p.evaluate(()=>{const f=document.querySelector('.mtg-sheet .pd-filter');if(!f)return null;const lg=f.querySelector('.mtl-lg'),c=f.querySelector('button');if(!lg||!c)return null;const a=lg.getBoundingClientRect(),b=c.getBoundingClientRect();return {w:innerWidth,same:a.top<b.bottom&&a.bottom>b.top};});
+      ok(tag+'범례가 칩과 같은 줄',!!lgRow&&(lgRow.w<390||lgRow.same));
+      await p.keyboard.press('Escape');await p.waitForTimeout(350);
       ok(tag+'지출 없는 만남·만남 관리 버튼',await cnt('#relMtgGather')===1&&await cnt('#relMtgConfirmed')===1);
       await p.click('#relMtgConfirmed');await p.waitForTimeout(500);
       ok(tag+'만남 관리 = 만남 창',/만남/.test(await txt('.mtg-sheet .mtg-sheet-title')||''));
