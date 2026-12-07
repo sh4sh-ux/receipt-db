@@ -46,7 +46,7 @@
 .mcal-tg{border:0;background:none;font:inherit;color:var(--label);padding:0;cursor:pointer;white-space:nowrap;display:inline-flex;align-items:baseline;gap:5px}
 .mcal-tg b{font-weight:400}.mcal-tg em{font-style:normal;color:var(--blue);display:inline-grid;place-items:center;transition:transform .15s}
 .mcal-tg.open em{transform:rotate(180deg)}
-.mcal-pr .dpx-rc-total{margin-top:-2px}
+.mcal-pr .dpx-rc-total{font-size:13px;font-weight:600;color:var(--blue);align-self:baseline} /* 아래 줄 금액과 같은 크기, 색만 파랑 */
 .mcal-full{font-size:13px;line-height:1.6;margin:8px 0 2px;padding:8px 12px;background:var(--fill);border-radius:var(--rm)}
 .mcal-full span{display:inline-block;white-space:nowrap;margin-right:6px}
 .mcal-full span:not(:last-child)::after{content:' ·';color:var(--label3)}
@@ -88,3 +88,5 @@
 .mcal-sub{display:flex;justify-content:space-between;align-items:baseline;gap:12px;width:100%}
 .mcal-sub-l{min-width:0}
 .mcal-sub-t{flex:none;font-weight:700;color:var(--label);font-size:14px;margin-right:4px}
+/* 폰 목록: 누른 줄 바로 아래로 펼쳐지는 날짜 카드 */
+.mcal-list .mcal-panel{margin:4px 0 10px}
