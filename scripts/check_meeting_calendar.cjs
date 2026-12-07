@@ -72,7 +72,7 @@ const ok=(name,cond,extra)=>{if(!cond)fails.push(name+(extra?` (${extra})`:''));
       await p.click(`#mcalGrid [data-mcal-d="${ym}-20"]`);await p.waitForTimeout(250);
       const collapsed=await cnt('#mcalPanel .mcal-tg');
       if(w<=780){
-        ok(tag+'폰 8명 = 접힘(신유철 외 7명)',collapsed===1&&/신유철 외 7명/.test(await txt('#mcalPanel .mcal-tg')||''));
+        ok(tag+'폰 8명 = 접힘(조상현 외 7명)',collapsed===1&&/조상현 외 7명/.test(await txt('#mcalPanel .mcal-tg')||''));
         await p.click('#mcalPanel .mcal-tg');await p.waitForTimeout(200);
         const full=await p.evaluate(()=>[...document.querySelectorAll('#mcalPanel .mcal-full span')].map(e=>e.textContent.trim()));
         ok(tag+'펼치면 8명 전체(적은 순서 그대로, 나 포함)',full.length===8&&full[0]==='조상현'&&full[1]==='신유철',JSON.stringify(full));
