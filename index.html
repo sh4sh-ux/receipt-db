@@ -59,7 +59,7 @@
 // 설치형 앱은 온라인에서 항상 최신 문서를 먼저 받고, 연결이 끊긴 경우에만
 // 버전별 앱 셸 캐시로 되돌아간다. 새 워커가 활성화되면 열린 옛 문서를 한 번만 자동 갱신한다.
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'||location.hostname==='127.0.0.1')){
-  const _swVersion='v5.96';
+  const _swVersion='v5.97';
   let _swRegistration=null,_swReloading=false;
   const _checkAppUpdate=async()=>{
     try{
@@ -3164,6 +3164,7 @@ body.picker-modal-open{overscroll-behavior:none;}
 </style>
 <link rel="stylesheet" href="prepaid.css">
 <link rel="stylesheet" href="advance.css">
+<link rel="stylesheet" href="meetcal.css">
 <link rel="stylesheet" href="dpcard.css">
 </head>
 <body>
@@ -3241,6 +3242,7 @@ body.picker-modal-open{overscroll-behavior:none;}
       <div class="month-nav person-scope" id="personScope" role="group" aria-label="사람 필터">
         <button class="ps-chip on" type="button" data-pfilter="all" aria-pressed="true">전체</button>
         <button class="ps-chip" type="button" data-pfilter="owe" aria-pressed="false" hidden>받을 돈 <span id="psOweN"></span></button>
+        <button class="ps-chip" type="button" data-mcal aria-pressed="false">만남</button>
       </div>
       <!-- v3.91 — 선불권 모드 범위 행. month-nav와 같은 박스라 좌/우 헤더 구분선 정렬 유지.
            v4.29 — 멤버십 탭: [구독 | 선불권] 전환 + 등록(보고 있는 쪽). 선불권 총 잔액은 목록 머리로. -->
@@ -3895,6 +3897,7 @@ body.picker-modal-open{overscroll-behavior:none;}
 
 <script src="prepaid.js"></script>
 <script src="advance.js"></script>
+<script src="meetcal.js"></script>
 <script src="dpicons.js"></script>
 <script>
 'use strict';
@@ -4882,7 +4885,7 @@ body.picker-modal-open{overscroll-behavior:none;}
 //   ⑧ 분담 칩 여백. ⑨ 참석 내역 인원/분담금 우측정렬. ⑩ 전역 tabular-nums(더치페이식 숫자·콤마 정렬).
 // v3.35 — 사람별 분담 정확도: 한턱(treat)·깍두기(splitExclude/제외) + '참석자별 분담'→'사람별 분담'(적응형
 //   부제) + 이름 클릭→인물 검색. 계산은 _receiptShare/_participantSplit 단일 진실원으로 통일.
-const APP_VERSION='v5.96';
+const APP_VERSION='v5.97';
 
 const _desktopPickerMq=window.matchMedia('(hover:hover) and (pointer:fine)');
 const THEME_STORAGE_KEY='receiptDbTheme';
@@ -7243,7 +7246,8 @@ function _renderPersonSide(){
   if(!owed.size)_personOweOnly=false;
   const oweChip=document.querySelector('#personScope [data-pfilter="owe"]');
   if(oweChip){oweChip.hidden=!owed.size;const nEl=document.getElementById('psOweN');if(nEl)nEl.textContent=owed.size;}
-  document.querySelectorAll('#personScope [data-pfilter]').forEach(b=>{const on=(b.dataset.pfilter==='owe')===_personOweOnly;b.classList.toggle('on',on);b.setAttribute('aria-pressed',String(on));});
+  document.querySelectorAll('#personScope [data-pfilter]').forEach(b=>{const on=(b.dataset.pfilter==='owe')===_personOweOnly&&!_mcalOn;b.classList.toggle('on',on);b.setAttribute('aria-pressed',String(on));});
+  {const mb=document.querySelector('#personScope [data-mcal]');if(mb){mb.classList.toggle('on',_mcalOn);mb.setAttribute('aria-pressed',String(_mcalOn));}}
   const view=_personListView();
   const lt=document.getElementById('ltInfo');
   const scope=_personListQ.trim()?'검색 결과':'사람';
@@ -7255,7 +7259,7 @@ function _renderPersonSide(){
     return;
   }
   list.innerHTML='<div class="list-group">'+view.map(p=>{
-    const sel=p.name===_personSel;
+    const sel=p.name===_personSel&&!_mcalOn;
     return `<div class="r-card pl-row${sel?' sel':''}" data-person="${escapeHtml(p.name)}" role="button" tabindex="0"${sel?' aria-current="true"':''}>`
       +`<div class="r-card-info"><div class="r-card-store-row"><span class="r-card-store">${escapeHtml(p.name)}</span>${p.grp?`<span class="pl-grp">${escapeHtml(p.grp)}</span>`:''}${owed.get(p.name)>0?`<span class="pl-owe">받을 돈 ${fmtMoney(owed.get(p.name))}원</span>`:''}</div>`
       +`<div class="pl-meta">만남 ${p.meet}회${p.last?` · 최근 ${escapeHtml(_psnMD(p.last))}`:''}</div></div></div>`;
@@ -7269,7 +7273,7 @@ function _renderPersonSide(){
 function _selectPerson(name){
   const n=normalizeName(name);if(!n)return;
   if(n!==_personSel){_personTimeFilter={type:'all',value:''};_psnTab='sum';} // 사람이 바뀌면 기간·탭 초기화(영수증 검색과 동일 규칙)
-  _personSel=n;selectedId=null;
+  _personSel=n;selectedId=null;_mcalOn=false;
   if(_isMobileLayout())_mobileListMode='detail';
   renderSide();renderDetail();
   const mb=document.querySelector('#viewList .main-body');if(mb)mb.scrollTop=0;
@@ -7302,7 +7306,7 @@ function _enterPersonMode(){
 }
 function _exitPersonMode(){
   if(!_personMode)return false;
-  _personMode=false;
+  _personMode=false;_mcalOn=false;
   _applyPersonModeChrome(false);
   return true; // 호출부가 재렌더 필요 여부 판단(탭 클릭은 switchTab만 해서 목록이 사람으로 남는 것 방지)
 }
@@ -7351,7 +7355,9 @@ function _applyPrepaidModeChrome(on){
 document.getElementById('prepaidNew').addEventListener('click',()=>ppWalletForm());
 document.getElementById('personScope').addEventListener('click',e=>{
   const b=e.target.closest('[data-pfilter]');if(!b)return;
-  const v=b.dataset.pfilter==='owe';if(v===_personOweOnly)return;
+  const v=b.dataset.pfilter==='owe';
+  if(_mcalOn){_mcalOn=false;_personOweOnly=v;renderSide();renderDetail();return;} // 만남 달력에서 나와 사람 화면으로
+  if(v===_personOweOnly)return;
   _personOweOnly=v;renderSide();
 });
 document.getElementById('ppSideNew').addEventListener('click',()=>sbCurSeg()==='sub'?sbForm():ppWalletForm());
@@ -11562,7 +11568,7 @@ function _navigationSnapshot(){
       category:_monthCatFilter,period:{..._ledgerTimeFilter},
       personPeriod:{..._personTimeFilter},photoFilter:_photoListFilter,
       reviewInbox:!!_reviewInboxState,
-      personMode:_personMode,personSel:_personSel,
+      personMode:_personMode,personSel:_personSel,mcal:_mcalOn,
       crumb:_detailCrumb||'',
       stats:document.getElementById('navLedgerBtn')?.classList.contains('on')||false},
     scroll:[...document.querySelectorAll('#sideList,#detailBody,.main')].map(el=>({id:el.id,main:el.classList.contains('main'),top:el.scrollTop})),
@@ -11660,7 +11666,7 @@ addEventListener('popstate',event=>{
     _monthCatFilter=r.category;_ledgerTimeFilter={...r.period};
     _personTimeFilter={...r.personPeriod};_photoListFilter=r.photoFilter;
     searchInp.value=searchQuery;_updateSearchClear();
-    _personMode=!!r.personMode;_personSel=r.personSel||'';
+    _personMode=!!r.personMode;_personSel=r.personSel||'';_mcalOn=!!(r.mcal&&r.personMode);
     _detailCrumb=r.crumb||'';
     _applyPersonModeChrome(_personMode);
     switchTab(r.tab);renderSide();renderDetail();
@@ -12037,6 +12043,7 @@ async function renderDetail(){
   _setMobPersonView(false); // 기본값 해제; 인물 패널 진입 시 true로 전환
   if(!selectedId){
     actions.style.display='none';
+    if(_personMode&&_mcalOn){mcalRender(body,eye,title,sub,periodSlot);return;} // 만남 달력(meetcal.js)
     if(_personMode&&_personSel&&!_personIndex().some(p=>p.name===_personSel))_personSel=''; // 데이터에서 사라진 사람
     if(_personMode&&!_personSel){
       eye.textContent='Receipt DB';
@@ -12245,14 +12252,14 @@ async function renderDetail(){
   if(!r){selectedId=null;return renderDetail();}
   eye.innerHTML=`<button class="back-to-summary" id="backToSummaryBtn">
     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="15 18 9 12 15 6"/></svg>
-    ${_detailCrumb?escapeHtml(_detailCrumb):(_personMode&&_personSel)?escapeHtml(_personSel):ymLabel(viewMonth)+' 가계부'}
+    ${_detailCrumb?escapeHtml(_detailCrumb):(_personMode&&_mcalOn)?'만남':(_personMode&&_personSel)?escapeHtml(_personSel):ymLabel(viewMonth)+' 가계부'}
   </button>`;
   document.getElementById('backToSummaryBtn').addEventListener('click',()=>{
     selectedId=null;
     if(_returnToStats){
       _mobileListMode='stats';
       _returnToStats=false;
-    }else if(_isMobileLayout())_mobileListMode=(_personMode&&_personSel)?'detail':'list';
+    }else if(_isMobileLayout())_mobileListMode=(_personMode&&(_personSel||_mcalOn))?'detail':'list';
     switchTab('list');renderSide();renderDetail();
     if(_mobileListMode==='stats'){
       document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('on'));
