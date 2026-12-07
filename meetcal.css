@@ -13,8 +13,8 @@
 .mcal-chip{display:inline-flex;align-items:center;gap:4px;height:28px;padding:0 4px 0 11px;border-radius:999px;background:var(--blue-bg);color:var(--blue-txt);font-size:12.5px;font-weight:600}
 .mcal-chip button{border:0;background:none;color:inherit;opacity:.7;width:22px;height:22px;border-radius:11px;cursor:pointer;font-size:11px}
 .mcal-clr{border:0;background:none;color:var(--label3);font:inherit;font-size:12px;cursor:pointer;text-decoration:underline}
-/* 격자: 바깥 테두리는 카드(.mcal-cal)가, 안쪽 선만 칸이 그린다 */
-.mcal-cal{background:var(--card);border:1px solid var(--sep);border-radius:var(--r);overflow:hidden}
+/* 격자: 위·아래 가로선은 .mcal-cal, 안쪽 선은 칸이 그린다 */
+.mcal-cal{border-top:1px solid var(--sep);border-bottom:1px solid var(--sep)} /* 박스 없이 선만 — 좌우 바깥 세로선·둥근 모서리 없음 */
 .mcal-dow,.mcal-grid{display:grid;grid-template-columns:repeat(7,1fr)}
 .mcal-dow span{text-align:center;font-size:12px;font-weight:600;color:var(--label2);padding:8px 0 7px}
 .mcal-dow span:first-child{color:var(--red)}.mcal-dow span:last-child{color:var(--blue)}
