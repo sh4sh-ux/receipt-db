@@ -53,3 +53,9 @@
 .mcal-full span:not(:last-child)::after{content:' ·';color:var(--label3)}
 .mcal-dc .dpx-rc-item-row{cursor:pointer}
 .mcal-dc .dpx-rc-item-row:hover{background:var(--fill)}
+/* PC: 검색칸을 왼쪽 패널 검색칸과 같은 높이(헤더 선 바로 아래)에 두고 월 이동은 그 아래로 */
+@media(min-width:781px){
+  .mcal{display:flex;flex-direction:column;padding-top:0}
+  .mcal-flt{order:-1;margin:-14px 0 10px}
+  .mcal-q input{height:40px}
+}
