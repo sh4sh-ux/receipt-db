@@ -47,7 +47,7 @@ function mcalInit(){
   if(_MCAL.inited)return;
   _MCAL.inited=true;
   const t=_todayYMD();
-  _MCAL.ym=t.slice(0,7);_MCAL.sel=t;
+  _MCAL.ym=t.slice(0,7);_MCAL.sel=''; // 처음엔 날짜를 고르지 않은 상태 = 월 요약 카드
 }
 
 // ── 그리기 ──
@@ -80,12 +80,33 @@ function mcalPaintGrid(){
   const lb=document.getElementById('mcalLabel');if(lb)lb.textContent=`${Y}년 ${M}월`;
   const sub=document.getElementById('mainSub');if(sub)sub.textContent=`${M}월 만남 ${count}회`+(_MCAL.filt.length?` · ${_MCAL.filt.join('·')}와 함께`:'');
 }
+// 월 요약(거른 사람 반영): 만남 횟수·함께한 사람 수·총 지출·자주 만난 사람
+function _mcalMonthSummary(){
+  const units=[];
+  for(const [d,l] of _mcalByDate())if(d.slice(0,7)===_MCAL.ym)units.push(...l);
+  const cnt=new Map();
+  for(const u of units)for(const n of u.others)cnt.set(n,(cnt.get(n)||0)+1);
+  const top=[...cnt.entries()].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0],'ko')).slice(0,5);
+  return {count:units.length,people:cnt.size,total:units.reduce((x,u)=>x+(u.total||0),0),top};
+}
 function mcalPaintPanel(){
   const box=document.getElementById('mcalPanel');if(!box)return;
+  if(!_MCAL.sel){
+    const [Y,M]=_MCAL.ym.split('-').map(Number);const sm=_mcalMonthSummary();
+    let h=`<div class="mcal-card"><div class="mcal-ch"><b>${M}월 요약</b></div>`;
+    if(!sm.count)h+=`<div class="mcal-empty">이 달은 만남이 없어요.</div>`;
+    else{
+      h+=`<div class="mcal-stats"><div><span>만남</span><b>${sm.count}회</b></div><div><span>함께한 사람</span><b>${sm.people}명</b></div><div><span>총 지출</span><b>${fmtMoney(sm.total)}원</b></div></div>`;
+      if(sm.top.length)h+=`<div class="mcal-top"><span class="mcal-tl">자주 만난 사람</span><div class="mcal-tc">${sm.top.map(([n,c])=>`<button type="button" class="mcal-tp" data-mcal-add="${escapeHtml(n)}">${escapeHtml(n)}<i>${c}회</i></button>`).join('')}</div></div>`;
+      h+=`<div class="mcal-hint">날짜를 누르면 그날 만남이 나와요</div>`;
+    }
+    box.innerHTML=h+`</div>`;
+    return;
+  }
   const us=(_mcalByDate().get(_MCAL.sel))||[];
   const [y,m,d]=_MCAL.sel.split('-').map(Number);
   const wd=_MCAL_W[new Date(y,m-1,d).getDay()];
-  let h=`<div class="mcal-ph">${m}월 ${d}일 (${wd})</div>`;
+  let h=`<div class="mcal-card"><div class="mcal-ch"><b>${m}월 ${d}일 (${wd})</b>${us.length>1?`<span class="mcal-cm">만남 ${us.length}회</span>`:''}</div>`;
   if(!us.length)h+=`<div class="mcal-empty">이 날은 만남이 없어요.</div>`;
   for(const u of us){
     const key=u.id;
@@ -95,7 +116,7 @@ function mcalPaintPanel(){
         return `<button type="button" class="mcal-row${ord?' ord':''}" data-mcal-open="${escapeHtml(r.id)}">${ord?`<span class="mcal-o">${i+1}차</span>`:''}<span class="mcal-s">${escapeHtml(r.store||'(매장명 없음)')}${tl?`<i>${escapeHtml(tl)}</i>`:''}</span><span class="mcal-a">${fmtMoney(r.total||0)}원</span></button>`;}).join('')
       +`</div>`;
   }
-  box.innerHTML=h;
+  box.innerHTML=h+`</div>`;
   mcalFit();
 }
 // 이름이 한 줄에 다 들어가면 그대로, 넘치면 '첫 이름 외 N명 ⌄' — 누르면 아래로 펼침(이름은 쪼개지지 않게 이름 단위 줄바꿈)
@@ -115,19 +136,12 @@ function mcalMove(delta){
   const [y,m]=_MCAL.ym.split('-').map(Number);
   const n=new Date(y,m-1+delta,1);
   _MCAL.ym=`${n.getFullYear()}-${String(n.getMonth()+1).padStart(2,'0')}`;
-  mcalPickDefaultDay();
+  _MCAL.sel=''; // 달을 바꾸면 월 요약으로
   mcalPaintGrid();mcalPaintPanel();
-}
-// 달을 바꾸면 이번 달은 오늘, 다른 달은 만남이 있는 마지막 날(없으면 1일)을 고른다 — 열자마자 빈 화면이 되지 않게.
-function mcalPickDefaultDay(){
-  const t=_todayYMD();
-  if(t.slice(0,7)===_MCAL.ym){_MCAL.sel=t;return;}
-  const by=_mcalByDate();let last='';
-  for(const k of by.keys())if(k.slice(0,7)===_MCAL.ym&&k>last)last=k;
-  _MCAL.sel=last||_MCAL.ym+'-01';
 }
 function mcalSuggest(q){
   const box=document.getElementById('mcalSug');if(!box)return;
+  const qx=document.querySelector('[data-mcal-qx]');if(qx)qx.hidden=!String(q||'').length;
   const s=String(q||'').trim();
   if(!s){box.hidden=true;box.innerHTML='';return;}
   const all=_mcalNameList().filter(n=>!_MCAL.filt.includes(n));
@@ -152,7 +166,7 @@ function mcalRender(body,eye,title,sub,periodSlot){
   sub.textContent='';
   body.innerHTML=`<div class="mcal" id="mcalRoot">
     <div class="mcal-mh"><button type="button" class="mcal-arr" data-mcal-mv="-1" aria-label="이전 달">‹</button><b id="mcalLabel"></b><button type="button" class="mcal-arr" data-mcal-mv="1" aria-label="다음 달">›</button><button type="button" class="mcal-today" data-mcal-today>오늘</button></div>
-    <div class="mcal-flt"><div class="mcal-q"><input id="mcalQ" type="text" autocomplete="off" placeholder="사람 거르기 · 이름·초성" aria-label="사람 거르기"><div class="mcal-sug" id="mcalSug" hidden></div></div><div class="mcal-chips" id="mcalChips"></div></div>
+    <div class="mcal-flt"><div class="mcal-q"><input id="mcalQ" type="text" autocomplete="off" placeholder="이름·초성으로 사람 거르기" aria-label="사람 거르기"><button type="button" class="mcal-qx" data-mcal-qx hidden aria-label="입력 지우기">✕</button><div class="mcal-sug" id="mcalSug" hidden></div></div><div class="mcal-chips" id="mcalChips"></div></div>
     <div class="mcal-dow"><span>일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span></div>
     <div class="mcal-grid" id="mcalGrid"></div>
     <div class="mcal-panel" id="mcalPanel"></div>
@@ -175,8 +189,9 @@ function mcalOpen(){
     if(!root){return;}
     let t;
     if((t=e.target.closest('[data-mcal-mv]'))){mcalMove(+t.dataset.mcalMv);return;}
-    if(e.target.closest('[data-mcal-today]')){const n=_todayYMD();_MCAL.ym=n.slice(0,7);_MCAL.sel=n;mcalPaintGrid();mcalPaintPanel();return;}
-    if((t=e.target.closest('[data-mcal-d]'))){_MCAL.sel=t.dataset.mcalD;mcalPaintGrid();mcalPaintPanel();if(_isMobileLayout())document.getElementById('mcalPanel')?.scrollIntoView({block:'nearest',behavior:'smooth'});return;} // 폰: 아래 목록이 화면에 들어오게
+    if(e.target.closest('[data-mcal-today]')){const n=_todayYMD();_MCAL.ym=n.slice(0,7);_MCAL.sel='';mcalPaintGrid();mcalPaintPanel();return;}
+    if((t=e.target.closest('[data-mcal-d]'))){_MCAL.sel=_MCAL.sel===t.dataset.mcalD?'':t.dataset.mcalD;mcalPaintGrid();mcalPaintPanel();if(_MCAL.sel&&_isMobileLayout())document.getElementById('mcalPanel')?.scrollIntoView({block:'nearest',behavior:'smooth'});return;} // 같은 날을 다시 누르면 월 요약으로 // 폰: 아래 목록이 화면에 들어오게
+    if(e.target.closest('[data-mcal-qx]')){const q=document.getElementById('mcalQ');if(q){q.value='';q.focus();}mcalSuggest('');return;} // 입력칸 ✕ = 쓴 글자 지우기
     if((t=e.target.closest('[data-mcal-add]'))){mcalAdd(t.dataset.mcalAdd);return;}
     if((t=e.target.closest('[data-mcal-rm]'))){_MCAL.filt=_MCAL.filt.filter(n=>n!==t.dataset.mcalRm);mcalPaintAll();return;}
     if(e.target.closest('[data-mcal-clr]')){_MCAL.filt=[];mcalPaintAll();return;}

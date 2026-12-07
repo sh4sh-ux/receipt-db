@@ -7,7 +7,10 @@
 .mcal-today{position:absolute;right:0;height:28px;padding:0 11px;border-radius:14px;border:1px solid var(--sep2);background:var(--card);color:var(--label2);font:inherit;font-size:12px;font-weight:600;cursor:pointer}
 .mcal-flt{margin:0 0 10px}
 .mcal-q{position:relative}
-.mcal-q input{width:100%;height:38px;border:1px solid var(--sep2);border-radius:10px;background:var(--card);color:var(--label);font:inherit;font-size:16px;padding:0 12px}
+.mcal-q input{width:100%;height:36px;border:1px solid var(--sep2);border-radius:10px;background:var(--card);color:var(--label);font:inherit;font-size:13.5px;padding:0 12px}
+.mcal-q input{padding-right:34px}
+.mcal-qx{position:absolute;right:6px;top:7px;width:22px;height:22px;border:0;border-radius:11px;background:var(--fill);color:var(--label2);font-size:11px;cursor:pointer;line-height:22px;padding:0}
+.mcal-qx[hidden]{display:none}
 .mcal-q input::placeholder{color:var(--label3)}
 .mcal-sug{position:absolute;left:0;right:0;top:100%;margin-top:6px;z-index:30;background:var(--card);border:1px solid var(--sep2);border-radius:12px;box-shadow:0 8px 28px rgba(0,0,0,.14);overflow:hidden}
 .mcal-sug[hidden]{display:none}
@@ -19,11 +22,14 @@
 .mcal-chip button{border:0;background:none;color:inherit;opacity:.7;width:22px;height:22px;border-radius:11px;cursor:pointer;font-size:12px}
 .mcal-clr{border:0;background:none;color:var(--label3);font:inherit;font-size:12px;cursor:pointer;text-decoration:underline}
 .mcal-dow,.mcal-grid{display:grid;grid-template-columns:repeat(7,1fr)}
+.mcal-grid{border-bottom:1px solid var(--divider)}
 .mcal-dow span{text-align:center;font-size:12px;font-weight:600;color:var(--label2);padding:6px 0}
 .mcal-dow span:first-child{color:var(--red)}.mcal-dow span:last-child{color:var(--blue)}
 .mcal-c{border:0;border-top:1px solid var(--divider);background:none;color:inherit;font:inherit;padding:5px 4px;min-height:58px;display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer;min-width:0}
-.mcal-c.out{cursor:default;opacity:.4}
-.mcal-c.pc{min-height:88px;align-items:stretch;border-left:1px solid var(--divider);padding:5px}
+.mcal-c.out{cursor:default}
+.mcal-c.out .mcal-n{opacity:.4}
+.mcal-c.pc{min-height:88px;align-items:stretch;border-left:1px solid var(--divider);padding:5px 6px 5px 5px}
+.mcal-c.pc:nth-child(7n+1){border-left:0;padding-left:6px} /* 안쪽 세로선만(양 끝 바깥선 없음) */
 .mcal-c:not(.out):hover{background:var(--fill)}
 .mcal-c.sel{background:color-mix(in srgb,var(--blue) 9%,transparent)}
 .mcal-n{font-size:13px;font-weight:600}
@@ -32,10 +38,19 @@
 .mcal-c.today .mcal-n{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:12px;background:var(--red);color:#fff}
 .mcal-dots{display:flex;gap:3px;flex-wrap:wrap;justify-content:center;max-width:44px}
 .mcal-dot{width:6px;height:6px;border-radius:3px;background:var(--blue)}
-.mcal-ev{font-size:11.5px;font-weight:600;line-height:1.35;padding:1px 6px;border-radius:4px;background:color-mix(in srgb,var(--blue) 14%,transparent);color:var(--blue);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left}
+.mcal-ev{font-size:11px;font-weight:600;line-height:1.35;padding:1px 5px;border-radius:4px;background:color-mix(in srgb,var(--blue) 14%,transparent);color:var(--blue);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left}
 .mcal-more{font-size:11px;color:var(--label3);padding-left:6px;text-align:left}
-.mcal-panel{border-top:1px solid var(--divider);margin-top:8px;padding-top:12px}
-.mcal-ph{font-size:12px;color:var(--label3);margin:0 0 8px}
+.mcal-panel{margin-top:14px}
+.mcal-card{border:1px solid var(--divider);border-radius:16px;padding:14px 16px 12px;background:var(--card)}
+.mcal-ch{display:flex;align-items:baseline;justify-content:space-between;margin:0 0 10px}.mcal-ch b{font-size:15px;font-weight:800;letter-spacing:-.2px}.mcal-cm{font-size:12px;color:var(--label3)}
+.mcal-stats{display:grid;grid-template-columns:repeat(3,1fr);margin:2px 0 12px}
+.mcal-stats>div{padding:2px 12px;display:flex;flex-direction:column;gap:3px;min-width:0}.mcal-stats>div:first-child{padding-left:0}
+.mcal-stats>div+div{border-left:1px solid var(--divider)}
+.mcal-stats span{font-size:11.5px;color:var(--label3)}.mcal-stats b{font-size:17px;font-weight:800;letter-spacing:-.3px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.mcal-top{border-top:1px solid var(--divider);padding-top:10px}.mcal-tl{font-size:11.5px;color:var(--label3);display:block;margin-bottom:6px}
+.mcal-tc{display:flex;flex-wrap:wrap;gap:6px}
+.mcal-tp{height:28px;padding:0 11px;border-radius:14px;border:1px solid var(--sep2);background:var(--card);color:var(--label);font:inherit;font-size:12.5px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:5px}.mcal-tp i{font-style:normal;font-weight:500;color:var(--label3);font-size:11.5px}.mcal-tp:hover{background:var(--fill)}
+.mcal-hint{font-size:11.5px;color:var(--label3);margin-top:12px}
 .mcal-empty{color:var(--label3);font-size:13.5px;padding:10px 2px}
 .mcal-mt{padding:6px 0 10px}.mcal-mt+.mcal-mt{border-top:1px solid var(--divider);padding-top:12px}
 .mcal-pr{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:6px}
@@ -56,4 +71,4 @@
 .mcal-s{font-size:13.5px;font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mcal-s i{font-style:normal;font-size:11.5px;font-weight:500;color:var(--label3);margin-left:8px}
 .mcal-a{font-size:13.5px;font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
-@media(min-width:781px){.mcal-panel{border:1px solid var(--divider);border-radius:12px;padding:14px 16px;margin-top:14px}}
+@media(min-width:781px){.mcal-dow span{text-align:left;padding-left:6px}} /* PC: 요일 글자를 날짜 숫자와 같은 왼쪽 선에 */
