@@ -16,7 +16,7 @@ function mcalUnits(){
     if(P.length<2)continue;
     if(me&&!P.includes(me))continue;
     const others=P.filter(n=>n!==me);
-    const names=me?[...others,me]:others;
+    const names=P; // 영수증에 적은 참석자 순서 그대로(나도 적힌 자리에)
     if(!u.date)continue;
     out.push({id:u.id,date:u.date,names,others,total:u.total,recs:u.recs});
   }
@@ -31,7 +31,8 @@ function _mcalByDate(){
 }
 function _mcalYmd(y,m,d){return `${y}-${String(m).padStart(2,'0')}-${String(d).padStart(2,'0')}`;}
 // 달력 칸 이름: 1~2명은 전부, 3명 이상은 '첫 이름 외 N명'(N = 나머지 전부, 나 포함)
-function _mcalCellName(u){return u.names.length<=2?u.names.join(' · '):`${u.names[0]} 외 ${u.names.length-1}명`;}
+function _mcalCellName(u){const n=u.names,o=u.others;return n.length<=3?n.join(', '):`${o[0]}, ${o[1]} 외 ${n.length-2}명`;} // 3명까지 전부, 4명부터 앞 두 명 + 외 N명(나 포함 인원 기준)
+function _mcalCellAlt(u){const n=u.names;return n.length<=2?'':`${u.others[0]} 외 ${n.length-1}명`;} // 칸이 좁아 안 들어가면 첫 이름 외 N명으로
 function _mcalRecTime(r,u){
   const t=_mtgTime(r),d=r.date||'';
   const dl=(d&&d!==u.date)?`${+d.slice(5,7)}/${+d.slice(8,10)}`:'';
@@ -69,7 +70,7 @@ function mcalPaintGrid(){
     let inner='';
     if(us.length){
       if(pc){
-        inner=us.slice(0,2).map(u=>`<div class="mcal-ev" title="${escapeHtml(u.names.join(' · '))}">${escapeHtml(_mcalCellName(u))}</div>`).join('')+(us.length>2?`<div class="mcal-more">+${us.length-2}</div>`:'');
+        inner=us.slice(0,2).map(u=>`<div class="mcal-ev" data-alt="${escapeHtml(_mcalCellAlt(u))}" title="${escapeHtml(u.names.join(', '))}">${escapeHtml(_mcalCellName(u))}</div>`).join('')+(us.length>2?`<div class="mcal-more">+${us.length-2}</div>`:'');
       }else{
         inner=`<div class="mcal-dots">${us.slice(0,4).map(()=>'<i class="mcal-dot"></i>').join('')}</div>`;
       }
@@ -77,6 +78,7 @@ function mcalPaintGrid(){
     h+=`<button type="button" class="mcal-c${pc?' pc':''}${col===0?' sun':col===6?' sat':''}${ds===today?' today':''}${ds===_MCAL.sel?' sel':''}" data-mcal-d="${ds}" aria-label="${M}월 ${dn}일${us.length?` 만남 ${us.length}회`:''}"><span class="mcal-n">${dn}</span>${inner}</button>`;
   }
   grid.innerHTML=h;
+  grid.querySelectorAll('.mcal-ev[data-alt]').forEach(e=>{const a=e.dataset.alt;if(a&&e.scrollWidth>e.clientWidth+1)e.textContent=a;}); // 좁은 칸: 이름이 잘리면 '첫이름 외 N명'
   const lb=document.getElementById('mcalLabel');if(lb)lb.textContent=`${Y}년 ${M}월`;
   const tb=document.getElementById('mcalToday');if(tb)tb.classList.toggle('dpx-on',_MCAL.ym===_todayYMD().slice(0,7));
   const sub=document.getElementById('mainSub');if(sub){const sm=_mcalMonthSummary();sub.textContent=sm.count?`${M}월 · 만남 ${sm.count}회 · ${sm.people}명 · ${fmtMoney(sm.total)}원`:`${M}월 · 만남 없음`;}if(sub&&_MCAL.filt.length)sub.textContent+=(_MCAL.filt.length?` · ${_MCAL.filt.join('·')}와 함께`:'');
@@ -120,10 +122,11 @@ function mcalPaintPanel(){
 function mcalFit(){
   document.querySelectorAll('#mcalPanel .mcal-pr').forEach(mt=>{
     const names=mt.dataset.names.split('|'),nm=mt.querySelector('.mcal-nm'),box=mt.nextElementSibling;
+    const me=normalizeName(getMyName()),first=names.find(n=>n!==me)||names[0]; // 접힌 글자는 나 말고 첫 사람 기준
     nm.innerHTML=escapeHtml(names.join(' · '));box.innerHTML='';
     if(nm.scrollWidth<=nm.clientWidth+1)return;
     const open=_MCAL.open.has(mt.dataset.k);
-    nm.innerHTML=`<button type="button" class="mcal-tg${open?' open':''}" data-mcal-tg aria-expanded="${open}"><b>${escapeHtml(names[0])} 외 ${names.length-1}명</b><em><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></em></button>`;
+    nm.innerHTML=`<button type="button" class="mcal-tg${open?' open':''}" data-mcal-tg aria-expanded="${open}"><b>${escapeHtml(first)} 외 ${names.length-1}명</b><em><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></em></button>`;
     if(open)box.innerHTML=`<div class="mcal-full">${names.map(n=>`<span>${escapeHtml(n)}</span>`).join('')}</div>`;
   });
 }
