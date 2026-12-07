@@ -46,8 +46,8 @@ const ok=(name,cond,extra)=>{if(!cond)fails.push(name+(extra?` (${extra})`:''));
         ok(tag+'PC 칸 이름: 나 포함·3명 이상은 외 N명',JSON.stringify(names)==='["이영환 · 조상현","신유철 외 2명","신유철 외 7명"]',JSON.stringify(names));
       }else ok(tag+'폰 칸은 점',await cnt('#mcalGrid .mcal-dot')===3&&await cnt('#mcalGrid .mcal-ev')===0);
       // 처음엔 월 요약 카드(날짜를 고르기 전) — 만남 3회·함께한 사람 7명·총 지출
-      const sum=await p.evaluate(()=>[...document.querySelectorAll('#mcalPanel .dpx-hmn-stat-3 .dpx-hmn-stat-col')].map(e=>e.textContent.replace(/\s+/g,' ').trim()));
-      ok(tag+'월 요약 카드: 만남 3회·사람 7명·총 지출 1,641,000원',sum.length===3&&/3회/.test(sum[0])&&/7명/.test(sum[1])&&/1,641,000원/.test(sum[2]),JSON.stringify(sum));
+      const sum=await p.evaluate(()=>document.getElementById('mainSub').textContent.trim());
+      ok(tag+'헤더 부제: 만남 3회·7명·1,641,000원',/만남 3회 · 7명 · 1,641,000원/.test(sum),sum);
       ok(tag+'월 요약에 자주 만난 사람 칩',await cnt('#mcalPanel .psn-pchip')>=3);
       if(w>780){
         const ln=await p.evaluate(()=>{const c=[...document.querySelectorAll('#mcalGrid .mcal-c')];const dow=document.querySelector('.mcal-dow span');return {first:getComputedStyle(c[0]).borderLeftWidth,second:getComputedStyle(c[1]).borderLeftWidth,last:getComputedStyle(c[6]).borderRightWidth,dowAlign:getComputedStyle(dow).textAlign,dowLeft:Math.round(dow.getBoundingClientRect().left+parseFloat(getComputedStyle(dow).paddingLeft)),numLeft:Math.round(c[0].querySelector('.mcal-n').getBoundingClientRect().left)};});
@@ -62,7 +62,7 @@ const ok=(name,cond,extra)=>{if(!cond)fails.push(name+(extra?` (${extra})`:''));
       ok(tag+'4일 차수 3줄·시간·자정 넘김 날짜',panel.rows.length===3&&/늘푸른정육식당.*1차 · 20:33.*110,000원/.test(panel.rows[0])&&/축제 노래연습장.*3차 · \d+\/5 05:41.*850,000원/.test(panel.rows[2]),JSON.stringify(panel.rows));
       // 같은 날짜를 다시 누르면 월 요약으로
       await p.click(`#mcalGrid [data-mcal-d="${ym}-04"]`);await p.waitForTimeout(150);
-      ok(tag+'같은 날 다시 누르면 월 요약',await cnt('#mcalPanel .dpx-hmn-stat-3')===1);
+      ok(tag+'같은 날 다시 누르면 월 요약',await cnt('#mcalPanel .psn-places')===1);
       await p.click(`#mcalGrid [data-mcal-d="${ym}-04"]`);await p.waitForTimeout(150);
       // 9일: 차수 없는 한 건
       await p.click(`#mcalGrid [data-mcal-d="${ym}-09"]`);await p.waitForTimeout(200);

@@ -79,7 +79,7 @@ function mcalPaintGrid(){
   grid.innerHTML=h;
   const lb=document.getElementById('mcalLabel');if(lb)lb.textContent=`${Y}년 ${M}월`;
   const tb=document.getElementById('mcalToday');if(tb)tb.classList.toggle('dpx-on',_MCAL.ym===_todayYMD().slice(0,7));
-  const sub=document.getElementById('mainSub');if(sub)sub.textContent=`${M}월 만남 ${count}회`+(_MCAL.filt.length?` · ${_MCAL.filt.join('·')}와 함께`:'');
+  const sub=document.getElementById('mainSub');if(sub){const sm=_mcalMonthSummary();sub.textContent=sm.count?`${M}월 · 만남 ${sm.count}회 · ${sm.people}명 · ${fmtMoney(sm.total)}원`:`${M}월 · 만남 없음`;}if(sub&&_MCAL.filt.length)sub.textContent+=(_MCAL.filt.length?` · ${_MCAL.filt.join('·')}와 함께`:'');
 }
 // 월 요약(거른 사람 반영): 만남 횟수·함께한 사람 수·총 지출·자주 만난 사람
 function _mcalMonthSummary(){
@@ -93,11 +93,10 @@ function _mcalMonthSummary(){
 function mcalPaintPanel(){
   const box=document.getElementById('mcalPanel');if(!box)return;
   if(!_MCAL.sel){
-    // 월 요약 = 사람 탭 요약 카드와 같은 컴포넌트(.dpx-hmn-stat-3) + '자주 간 곳'과 같은 칩(.psn-pchip)
+    // 월 수치(만남·사람·총 지출)는 헤더 부제에, 여기엔 '자주 간 곳'과 같은 칩(.psn-pchip)
     const sm=_mcalMonthSummary();
     if(!sm.count){box.innerHTML=`<div class="mcal-empty">이 달은 만남이 없어요.</div>`;return;}
-    const row=(l,v,cls)=>`<div class="dpx-hmn-stat-col${cls?' '+cls:''}"><span class="dpx-hmn-stat-col-lbl">${l}</span><div class="dpx-hmn-stat-col-right"><span class="dpx-hmn-stat-col-val${cls?'':' dpx-neutral'}">${v}</span></div></div>`;
-    box.innerHTML=`<div class="dpx-hmn-stat-3">${row('만남',sm.count+'회')}${row('함께한 사람',sm.people+'명')}${row('총 지출',fmtMoney(sm.total)+'원','dpx-hmn-total-col')}</div>`
+    box.innerHTML=''
       +(sm.top.length?`<div class="psn-places"><div class="psn-places-l">자주 만난 사람</div><div class="psn-pchips">${sm.top.map(([n,c])=>`<button type="button" class="psn-pchip" data-mcal-add="${escapeHtml(n)}"><span>${escapeHtml(n)}</span><em>${c}회</em></button>`).join('')}</div></div>`:'')
       +`<div class="mcal-hint">날짜를 누르면 그날 만남이 나와요</div>`;
     return;
