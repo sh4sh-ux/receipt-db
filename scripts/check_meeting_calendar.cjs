@@ -1,0 +1,98 @@
+#!/usr/bin/env node
+// 만남 달력(meetcal.js) 검사: 1280·390에서
+// [만남] 칩으로 열림·만난 날 표시(PC 이름 / 폰 점)·날짜 선택→아래 목록(참석자에 나 포함·합계·차수·시간)·
+// 이름이 한 줄에 넘치면 '이름 외 N명'→누르면 펼침·사람 거르기·영수증 열기→뒤로=달력·사람 탭 만남 횟수와 일치·콘솔 오류.
+const {chromium}=require('playwright');
+const http=require('http'),fs=require('fs'),path=require('path');
+const root=path.resolve(__dirname,'..'),port=4183;
+const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml','.png':'image/png','.webmanifest':'application/manifest+json'};
+const server=http.createServer((req,res)=>{const pn=decodeURIComponent(new URL(req.url,'http://x').pathname);const file=path.resolve(root,pn==='/'?'index.html':'.'+pn);
+  if(!file.startsWith(root+path.sep)){res.writeHead(403).end();return;}
+  fs.readFile(file,(e,d)=>{if(e){res.writeHead(404).end();return;}res.writeHead(200,{'Content-Type':types[path.extname(file)]||'application/octet-stream','Cache-Control':'no-store'}).end(d);});});
+let fails=[];
+const ok=(name,cond,extra)=>{if(!cond)fails.push(name+(extra?` (${extra})`:''));};
+(async()=>{
+  await new Promise((res,rej)=>{server.once('error',rej);server.listen(port,'127.0.0.1',res);});
+  const browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH||'/usr/bin/chromium',args:['--no-sandbox']});
+  try{
+    for(const [w,h] of [[1280,1000],[390,900]]){
+      const ctx=await browser.newContext({viewport:{width:w,height:h},serviceWorkers:'block'});
+      const p=await ctx.newPage();
+      const errs=[];p.on('pageerror',e=>errs.push(String(e)));p.on('console',m=>{if(m.type()==='error')errs.push('console:'+m.text());});
+      await p.goto(`http://127.0.0.1:${port}/`,{waitUntil:'domcontentloaded'});
+      await p.waitForFunction(()=>typeof _selectPerson==='function'&&typeof dbPut==='function'&&typeof mcalUnits==='function');await p.waitForTimeout(600);
+      // 이번 달 4·5일(자정을 넘기는 만남 3건), 9일(한 건·3명), 20일(8명, 2건)에 만남을 심는다.
+      const ym=await p.evaluate(async()=>{
+        setMyName('조상현');window.open=()=>({location:{},close(){}});window.confirm=()=>true;
+        const ym=_todayYMD().slice(0,7);const D=n=>`${ym}-${String(n).padStart(2,'0')}`;
+        const mk=(id,date,time,store,total,pb,pp,mid)=>({id:'rec_'+id,date,time,store,total,items:[{name:store+' 메뉴',quantity:1,unitPrice:total,amount:total}],paidBy:pb,participants:pp,category:'외식',meetingId:mid||undefined,createdAt:nowISO(),updatedAt:nowISO()});
+        const eight=['조상현','신유철','이영환','이정환','박정호','김영석','이종현','지유정'];
+        const R=[mk('a1',D(4),'20:33','늘푸른정육식당',110000,'조상현',['조상현','이영환'],'mtg_a'),mk('a2',D(4),'21:39','속초오징어시장 논현점',43000,'이영환',['조상현','이영환'],'mtg_a'),mk('a3',D(5),'05:41','축제 노래연습장',850000,'조상현',['조상현','이영환'],'mtg_a'),
+          mk('b1',D(9),'18:40','전북상회',140000,'신유철',['조상현','신유철','박정호']),
+          mk('c1',D(20),'18:00','신사 모소리 본점',312000,'조상현',eight,'mtg_c'),mk('c2',D(20),'20:30','호프집 한잔',186000,'조상현',eight,'mtg_c')];
+        for(const r of R)await dbPut('receipts',r);
+        await loadAll();renderSide();return ym;});
+      const tag=`[${w}px] `;
+      const cnt=s=>p.evaluate(s=>document.querySelectorAll(s).length,s);
+      const txt=s=>p.evaluate(s=>{const e=document.querySelector(s);return e?e.textContent.trim():null;},s);
+      await p.click('#navPersonBtn');await p.waitForTimeout(500);
+      await p.click('#personScope [data-mcal]');await p.waitForTimeout(500);
+      ok(tag+'[만남] 칩 = 달력 열림',await cnt('#mcalRoot')===1&&await cnt('#mcalGrid .mcal-c')>=28);
+      ok(tag+'월 라벨',(await txt('#mcalLabel'))===`${+ym.slice(0,4)}년 ${+ym.slice(5)}월`);
+      const days=await p.evaluate(()=>[...document.querySelectorAll('#mcalGrid .mcal-c[data-mcal-d]')].filter(e=>e.querySelector('.mcal-ev,.mcal-dot')).map(e=>+e.dataset.mcalD.slice(8)));
+      ok(tag+'만난 날 = 4·9·20일(5일은 시작일 4일에 합쳐짐)',JSON.stringify(days)==='[4,9,20]',JSON.stringify(days));
+      if(w>780){
+        const names=await p.evaluate(()=>[...document.querySelectorAll('#mcalGrid .mcal-ev')].map(e=>e.textContent.trim()));
+        ok(tag+'PC 칸 이름: 나 포함·3명 이상은 외 N명',JSON.stringify(names)==='["이영환 · 조상현","신유철 외 2명","신유철 외 7명"]',JSON.stringify(names));
+      }else ok(tag+'폰 칸은 점',await cnt('#mcalGrid .mcal-dot')===3&&await cnt('#mcalGrid .mcal-ev')===0);
+      // 4일 선택
+      await p.click(`#mcalGrid [data-mcal-d="${ym}-04"]`);await p.waitForTimeout(250);
+      const panel=await p.evaluate(()=>({pn:document.querySelector('#mcalPanel .mcal-nm')?.textContent.trim(),tot:document.querySelector('#mcalPanel .mcal-tot')?.textContent.trim(),rows:[...document.querySelectorAll('#mcalPanel .mcal-row')].map(r=>r.textContent.replace(/\s+/g,' ').trim())}));
+      ok(tag+'4일 참석자(나 포함, 나는 맨 뒤)',panel.pn==='이영환 · 조상현',panel.pn);
+      ok(tag+'4일 합계 = 1,003,000원',panel.tot==='1,003,000원',panel.tot);
+      ok(tag+'4일 차수 3줄·시간·자정 넘김 날짜',panel.rows.length===3&&/1차.*20:33.*110,000원/.test(panel.rows[0])&&/3차.*축제 노래연습장.*\d+\/5 05:41.*850,000원/.test(panel.rows[2]),JSON.stringify(panel.rows));
+      // 9일: 차수 없는 한 건
+      await p.click(`#mcalGrid [data-mcal-d="${ym}-09"]`);await p.waitForTimeout(200);
+      ok(tag+'한 건짜리는 차수 열 없음',await cnt('#mcalPanel .mcal-row.ord')===0&&await cnt('#mcalPanel .mcal-row')===1);
+      // 20일: 8명
+      await p.click(`#mcalGrid [data-mcal-d="${ym}-20"]`);await p.waitForTimeout(250);
+      const collapsed=await cnt('#mcalPanel .mcal-tg');
+      if(w<=780){
+        ok(tag+'폰 8명 = 접힘(신유철 외 7명)',collapsed===1&&/신유철 외 7명/.test(await txt('#mcalPanel .mcal-tg')||''));
+        await p.click('#mcalPanel .mcal-tg');await p.waitForTimeout(200);
+        const full=await p.evaluate(()=>[...document.querySelectorAll('#mcalPanel .mcal-full span')].map(e=>e.textContent.trim()));
+        ok(tag+'펼치면 8명 전체(나 맨 뒤)',full.length===8&&full[7]==='조상현',JSON.stringify(full));
+        await p.click('#mcalPanel .mcal-tg');await p.waitForTimeout(150);
+        ok(tag+'다시 누르면 접힘',await cnt('#mcalPanel .mcal-full')===0);
+      }else{
+        const t=await txt('#mcalPanel .mcal-nm')||'';
+        ok(tag+'PC 8명은 한 줄에 다 보이거나 접힘',collapsed===1||t.includes('조상현'),t);
+      }
+      ok(tag+'20일 합계 = 498,000원',(await txt('#mcalPanel .mcal-tot'))==='498,000원');
+      // 사람 탭과 만남 횟수 일치(같은 _mtgUnits 규칙)
+      const agree=await p.evaluate(()=>{const idx=_personIndex();return ['이영환','신유철','박정호'].map(n=>{const a=idx.find(x=>x.name===n);const b=mcalUnits().filter(u=>u.names.includes(n)).length;return [n,a&&a.meet,b];});});
+      ok(tag+'사람 탭 만남 횟수와 같음',agree.every(([n,a,b])=>a===b),JSON.stringify(agree));
+      // 사람 거르기
+      await p.fill('#mcalQ','박');await p.waitForTimeout(150);
+      ok(tag+'이름 검색 제안',await cnt('#mcalSug [data-mcal-add]')>=1);
+      await p.click('#mcalSug [data-mcal-add]');await p.waitForTimeout(250);
+      const dayF=await p.evaluate(()=>[...document.querySelectorAll('#mcalGrid .mcal-c[data-mcal-d]')].filter(e=>e.querySelector('.mcal-ev,.mcal-dot')).map(e=>+e.dataset.mcalD.slice(8)));
+      ok(tag+'박정호만 = 9·20일',JSON.stringify(dayF)==='[9,20]',JSON.stringify(dayF));
+      await p.click('[data-mcal-clr]');await p.waitForTimeout(150);
+      // 영수증 열기 → 뒤로 = 달력
+      await p.click(`#mcalGrid [data-mcal-d="${ym}-04"]`);await p.waitForTimeout(200);
+      await p.click('#mcalPanel .mcal-row');await p.waitForTimeout(700);
+      ok(tag+'차수 줄 = 영수증 상세',await p.evaluate(()=>/^rec_a/.test(selectedId||'')));
+      ok(tag+'뒤로 글자 = 만남',/만남/.test(await txt('#backToSummaryBtn')||''));
+      await p.click('#backToSummaryBtn');await p.waitForTimeout(500);
+      ok(tag+'뒤로 = 달력',await cnt('#mcalRoot')===1);
+      // 사람 화면으로 나가기
+      if(w>780){await p.click('#personScope [data-pfilter="all"]');await p.waitForTimeout(400);
+        ok(tag+'[전체] 칩 = 사람 화면',await cnt('#mcalRoot')===0&&!await p.evaluate(()=>_mcalOn));}
+      ok(tag+'콘솔 오류 없음',errs.length===0,errs.slice(0,2).join(' | '));
+      await ctx.close();
+    }
+  }finally{await browser.close();server.close();}
+  if(fails.length){console.error('FAIL:\n - '+fails.join('\n - '));process.exit(1);}
+  console.log('OK: 만남 달력 — 칩 진입·만난 날 표시·날짜 목록(나 포함·합계·차수·시간)·이름 접힘/펼침·사람 거르기·영수증 열기/뒤로·사람 탭 횟수 일치 (1280·390)');
+})().catch(e=>{console.error(e);process.exit(1);});
