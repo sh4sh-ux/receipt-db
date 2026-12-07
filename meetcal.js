@@ -2,7 +2,7 @@
  * ⚠️ 저장·Dropbox·동기화는 건드리지 않는다. 만남 묶음 규칙은 기존 _mtgUnits(사람 탭과 같은 함수)를 그대로 쓴다.
  * 참석자 이름에는 항상 나를 포함한다(맨 뒤) — 인원수 계산이 어긋나지 않게. 클래스 접두어 mcal- (meetcal.css). */
 let _mcalOn=false;
-const _MCAL={ym:'',sel:'',filt:[],open:new Set(),dpx:{rc:new Set(),open:new Set()},inited:false};
+const _MCAL={ym:'',sel:'',filt:[],open:new Set(),dpx:{rc:new Set(),open:new Set()},view:'cal',inited:false};
 const _MCAL_W=['일','월','화','수','목','금','토'];
 
 // 달력에 올릴 만남: 나 + 1명 이상이 함께한 묶음. date = 시작일(여러 날에 걸쳐도 시작한 날 한 칸).
@@ -72,16 +72,30 @@ function mcalPaintGrid(){
       if(pc){
         inner=us.slice(0,2).map(u=>`<div class="mcal-ev" data-alt="${escapeHtml(_mcalCellAlt(u))}" title="${escapeHtml(u.names.join(', '))}">${escapeHtml(_mcalCellName(u))}</div>`).join('')+(us.length>2?`<div class="mcal-more">+${us.length-2}</div>`:'');
       }else{
-        inner=`<div class="mcal-dots">${us.slice(0,4).map(()=>'<i class="mcal-dot"></i>').join('')}</div>`;
+        // 폰 칸: 나를 뺀 첫 이름 + 나머지 인원수('신유철+6'), 같은 날 2건까지 두 줄, 그 이상은 +N
+        inner=us.slice(0,2).map(u=>{const o=u.others;return `<div class="mcal-ev ph" title="${escapeHtml(u.names.join(', '))}">${escapeHtml(o[0]||u.names[0])}${o.length>1?`<i>+${o.length-1}</i>`:''}</div>`;}).join('')+(us.length>2?`<div class="mcal-more">+${us.length-2}</div>`:'');
       }
     }
     h+=`<button type="button" class="mcal-c${pc?' pc':''}${col===0?' sun':col===6?' sat':''}${ds===today?' today':''}${ds===_MCAL.sel?' sel':''}" data-mcal-d="${ds}" aria-label="${M}월 ${dn}일${us.length?` 만남 ${us.length}회`:''}"><span class="mcal-n">${dn}</span>${inner}</button>`;
   }
   grid.innerHTML=h;
   grid.querySelectorAll('.mcal-ev[data-alt]').forEach(e=>{const a=e.dataset.alt;if(a&&e.scrollWidth>e.clientWidth+1)e.textContent=a;}); // 좁은 칸: 이름이 잘리면 '첫이름 외 N명'
+  mcalPaintList(by,Y,M);
   const lb=document.getElementById('mcalLabel');if(lb)lb.textContent=`${Y}년 ${M}월`;
   const tb=document.getElementById('mcalToday');if(tb)tb.classList.toggle('dpx-on',_MCAL.ym===_todayYMD().slice(0,7));
   const sub=document.getElementById('mainSub');if(sub){const sm=_mcalMonthSummary();sub.textContent=sm.count?`${M}월 · 만남 ${sm.count}회 · ${sm.people}명 · ${fmtMoney(sm.total)}원`:`${M}월 · 만남 없음`;}if(sub&&_MCAL.filt.length)sub.textContent+=(_MCAL.filt.length?` · ${_MCAL.filt.join('·')}와 함께`:'');
+}
+// 폰 [목록]: 그 달 만남을 날짜순 한 줄씩(이름은 쪼개지 않고 이름 단위로 줄바꿈) — 줄을 누르면 그날 카드(날짜 누른 것과 같음)
+function mcalPaintList(by,Y,M){
+  const box=document.getElementById('mcalList');if(!box)return;
+  const root=document.getElementById('mcalRoot');if(root)root.classList.toggle('mcal-vl',_MCAL.view==='list');
+  document.querySelectorAll('#mcalVseg [data-mcal-view]').forEach(b=>b.classList.toggle('on',b.dataset.mcalView===_MCAL.view));
+  const days=[...by.keys()].filter(d=>d.slice(0,7)===_MCAL.ym).sort();
+  if(!days.length){box.innerHTML='<div class="mcal-empty">이 달은 만남이 없어요.</div>';return;}
+  box.innerHTML=days.map(d=>by.get(d).map(u=>{
+    const [y,m,dd]=d.split('-').map(Number),wd=_MCAL_W[new Date(y,m-1,dd).getDay()];
+    return `<button type="button" class="mcal-li${d===_MCAL.sel?' sel':''}" data-mcal-d="${d}"><span class="mcal-li-a"><span class="mcal-li-d">${m}/${dd}(${wd})</span><span class="mcal-li-n">${u.names.map(n=>`<span>${escapeHtml(n)}</span>`).join(', ')}</span></span><span class="mcal-li-t">${fmtMoney(u.total)}원</span></button>`;
+  }).join('')).join('');
 }
 // 월 요약(거른 사람 반영): 만남 횟수·함께한 사람 수·총 지출·자주 만난 사람
 function _mcalMonthSummary(){
@@ -177,8 +191,10 @@ function mcalRender(body,eye,title,sub,periodSlot){
   const chev=d=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
   body.innerHTML=`<div class="dpx-root mcal" id="mcalRoot">
     <div class="dpx-hist-month-nav"><div class="dpx-hmn-header"><button type="button" class="dpx-hmn-arr" data-mcal-mv="-1" aria-label="이전 달">${chev('m15 18-6-6 6-6')}</button><span class="dpx-hmn-label dpx-static" id="mcalLabel"></span><button type="button" class="dpx-hmn-arr" data-mcal-mv="1" aria-label="다음 달">${chev('m9 18 6-6-6-6')}</button><button type="button" class="dpx-hmn-all" id="mcalToday" data-mcal-today>오늘</button></div></div>
+    <div class="mcal-vseg" id="mcalVseg"><div class="mcal-vsg"><button type="button" data-mcal-view="cal" class="on">달력</button><button type="button" data-mcal-view="list">목록</button></div></div>
     <div class="mcal-flt"><div class="search-wrap mcal-q"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg><input id="mcalQ" type="text" autocomplete="off" placeholder="이름·초성으로 사람 거르기" aria-label="사람 거르기"><button type="button" class="search-clear" data-mcal-qx tabindex="-1" aria-label="입력 지우기"><svg width="8" height="8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button><div class="mcal-sug" id="mcalSug" hidden></div></div><div class="mcal-chips" id="mcalChips"></div></div>
     <div class="mcal-cal"><div class="mcal-dow"><span>일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span></div><div class="mcal-grid" id="mcalGrid"></div></div>
+    <div class="mcal-list" id="mcalList"></div>
     <div class="mcal-panel" id="mcalPanel"></div>
   </div>`;
   mcalPaintAll();
@@ -198,6 +214,7 @@ function mcalOpen(){
     const root=e.target.closest('#mcalRoot');
     if(!root){return;}
     let t;
+    if((t=e.target.closest('[data-mcal-view]'))){_MCAL.view=t.dataset.mcalView;mcalPaintGrid();return;}
     if((t=e.target.closest('[data-mcal-mv]'))){mcalMove(+t.dataset.mcalMv);return;}
     if(e.target.closest('[data-mcal-today]')){const n=_todayYMD();_MCAL.ym=n.slice(0,7);_MCAL.sel='';_MCAL.dpx.rc.clear();mcalPaintGrid();mcalPaintPanel();return;}
     if((t=e.target.closest('[data-mcal-d]'))){_MCAL.dpx.rc.clear();_MCAL.sel=_MCAL.sel===t.dataset.mcalD?'':t.dataset.mcalD;mcalPaintGrid();mcalPaintPanel();if(_MCAL.sel&&_isMobileLayout())mcalRevealPanel();return;} // 같은 날을 다시 누르면 월 요약으로 // 폰: 아래 목록이 화면에 들어오게

@@ -59,3 +59,27 @@
   .mcal-flt{order:-1;margin:-14px 0 10px}
   .mcal-q input{height:40px}
 }
+
+/* 폰: 칸 안에 첫 이름 · [달력|목록] 전환 (PC는 그대로 — 전환 버튼·목록 숨김) */
+.mcal-vseg,.mcal-list{display:none}
+.mcal-ev.ph{font-size:9.5px;padding:1px 2px;letter-spacing:-.2px;text-align:center}
+.mcal-ev.ph i{font-style:normal;opacity:.75;font-weight:500}
+@media(max-width:780px){
+  .mcal-c:not(.pc){min-height:78px;align-items:stretch;padding:4px 2px}
+  .mcal-c:not(.pc) .mcal-n{align-self:center}
+  .mcal-c:not(.pc) .mcal-more{text-align:center;padding-left:0}
+  .mcal-vseg{display:flex;justify-content:center;margin:0 0 10px}
+  .mcal-vsg{display:flex;background:var(--fill);border-radius:9px;padding:2px}
+  .mcal-vsg button{border:0;background:none;color:var(--label2);font:inherit;font-size:12.5px;font-weight:600;padding:5px 16px;border-radius:7px;cursor:pointer}
+  .mcal-vsg button.on{background:var(--card);color:var(--label);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+  .mcal-vl .mcal-cal{display:none}
+  .mcal-vl .mcal-list{display:block}
+  .mcal-li{display:flex;justify-content:space-between;gap:10px;width:100%;text-align:left;border:0;border-top:1px solid var(--sep);background:none;color:inherit;font:inherit;padding:12px 4px;cursor:pointer}
+  .mcal-li:first-child{border-top:0}
+  .mcal-li.sel{background:var(--blue-bg)}
+  .mcal-li-a{min-width:0;display:flex;flex-direction:column}
+  .mcal-li-d{font-size:12px;color:var(--label3)}
+  .mcal-li-n{font-size:14px;margin-top:2px;line-height:1.45}
+  .mcal-li-n span{white-space:nowrap}
+  .mcal-li-t{font-weight:800;font-size:14.5px;white-space:nowrap}
+}

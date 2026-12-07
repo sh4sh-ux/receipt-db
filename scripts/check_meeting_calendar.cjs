@@ -39,13 +39,26 @@ const ok=(name,cond,extra)=>{if(!cond)fails.push(name+(extra?` (${extra})`:''));
       await p.click('#personScope [data-mcal]');await p.waitForTimeout(500);
       ok(tag+'[만남] 칩 = 달력 열림',await cnt('#mcalRoot')===1&&await cnt('#mcalGrid .mcal-c')>=28);
       ok(tag+'월 라벨',(await txt('#mcalLabel'))===`${+ym.slice(0,4)}년 ${+ym.slice(5)}월`);
-      const days=await p.evaluate(()=>[...document.querySelectorAll('#mcalGrid .mcal-c[data-mcal-d]')].filter(e=>e.querySelector('.mcal-ev,.mcal-dot')).map(e=>+e.dataset.mcalD.slice(8)));
+      const days=await p.evaluate(()=>[...document.querySelectorAll('#mcalGrid .mcal-c[data-mcal-d]')].filter(e=>e.querySelector('.mcal-ev')).map(e=>+e.dataset.mcalD.slice(8)));
       ok(tag+'만난 날 = 4·9·20일(5일은 시작일 4일에 합쳐짐)',JSON.stringify(days)==='[4,9,20]',JSON.stringify(days));
       if(w>780){
         const evs=await p.evaluate(()=>[...document.querySelectorAll('#mcalGrid .mcal-ev')].map(e=>({t:e.textContent.trim(),title:e.title,cut:e.scrollWidth>e.clientWidth+1})));
         // 적은 순서 그대로(나도 적힌 자리), 3명까지 전부·4명부터 외 N명, 칸이 좁으면 첫 이름 외 N명, 잘리지 않음
+        ok(tag+'PC는 전환 버튼·목록 없음',await p.evaluate(()=>document.querySelector('#mcalVseg').getClientRects().length===0&&document.querySelector('#mcalList').getClientRects().length===0));
         ok(tag+'PC 칸 이름: 영수증 순서·3명까지 전부·4명부터 외 N명·잘림 없음',evs.length===3&&evs[0].t==='조상현, 이영환'&&evs[0].title==='조상현, 이영환'&&/^신유철( 외 2명|, 박정호, 조상현|, 조상현, 박정호)$/.test(evs[1].t)||(evs.length===3&&evs[0].t==='조상현, 이영환'&&/외 2명|, /.test(evs[1].t))&&/ 외 [67]명$/.test(evs[2].t)&&evs.every(e=>!e.cut),JSON.stringify(evs));
-      }else ok(tag+'폰 칸은 점',await cnt('#mcalGrid .mcal-dot')===3&&await cnt('#mcalGrid .mcal-ev')===0);
+      }else{
+        const chips=await p.evaluate(()=>[...document.querySelectorAll('#mcalGrid .mcal-ev')].map(e=>e.textContent.trim()));
+        ok(tag+'폰 칸: 나 뺀 첫 이름+나머지 수',JSON.stringify(chips)==='["이영환","신유철+1","신유철+6"]'&&await cnt('#mcalGrid .mcal-dot')===0,JSON.stringify(chips));
+        ok(tag+'폰 [달력|목록] 전환 버튼 보임',await p.evaluate(()=>document.querySelector('#mcalVseg').getClientRects().length>0));
+        await p.click('#mcalVseg [data-mcal-view="list"]');await p.waitForTimeout(150);
+        const lst=await p.evaluate(()=>({calHidden:document.querySelector('.mcal-cal').getClientRects().length===0,rows:[...document.querySelectorAll('#mcalList .mcal-li')].map(e=>e.textContent.replace(/\s+/g,' ').trim())}));
+        ok(tag+'목록: 달력 숨김·날짜순 3줄(이름 전부·금액)',lst.calHidden&&lst.rows.length===3&&/^\d+\/4\(.\)조상현, 이영환1,003,000원$/.test(lst.rows[0])&&/조상현, 신유철, 이영환, 이정환, 박정호, 김영석, 이종현, 지유정498,000원$/.test(lst.rows[2]),JSON.stringify(lst.rows));
+        await p.click('#mcalList .mcal-li:nth-child(1)');await p.waitForTimeout(250);
+        ok(tag+'목록 줄 누르면 그날 카드',await cnt('#mcalPanel .mcal-dc')===1&&await p.evaluate(()=>document.querySelector('#mcalList .mcal-li.sel')!==null));
+        await p.click('#mcalVseg [data-mcal-view="cal"]');await p.waitForTimeout(150);
+        ok(tag+'달력으로 돌아옴',await p.evaluate(()=>document.querySelector('.mcal-cal').getClientRects().length>0));
+        await p.evaluate(()=>{_MCAL.sel='';mcalPaintGrid();mcalPaintPanel();}); // 뒤 검사가 날짜를 처음부터 누르도록 되돌림
+      }
       // 처음엔 월 요약 카드(날짜를 고르기 전) — 만남 3회·함께한 사람 7명·총 지출
       const sum=await p.evaluate(()=>document.getElementById('mainSub').textContent.trim());
       ok(tag+'헤더 부제: 만남 3회·7명·1,641,000원',/만남 3회 · 7명 · 1,641,000원/.test(sum),sum);
@@ -96,7 +109,7 @@ const ok=(name,cond,extra)=>{if(!cond)fails.push(name+(extra?` (${extra})`:''));
       ok(tag+'✕ = 글자 지움·제안 닫힘',await p.evaluate(()=>document.getElementById('mcalQ').value==='' && !document.querySelector('[data-mcal-qx]').classList.contains('vis') && document.getElementById('mcalSug').hidden));
       await p.fill('#mcalQ','박');await p.waitForTimeout(150);
       await p.click('#mcalSug [data-mcal-add]');await p.waitForTimeout(250);
-      const dayF=await p.evaluate(()=>[...document.querySelectorAll('#mcalGrid .mcal-c[data-mcal-d]')].filter(e=>e.querySelector('.mcal-ev,.mcal-dot')).map(e=>+e.dataset.mcalD.slice(8)));
+      const dayF=await p.evaluate(()=>[...document.querySelectorAll('#mcalGrid .mcal-c[data-mcal-d]')].filter(e=>e.querySelector('.mcal-ev')).map(e=>+e.dataset.mcalD.slice(8)));
       ok(tag+'박정호만 = 9·20일',JSON.stringify(dayF)==='[9,20]',JSON.stringify(dayF));
       await p.click('[data-mcal-clr]');await p.waitForTimeout(150);
       // 영수증 열기 → 뒤로 = 달력
