@@ -72,6 +72,8 @@ const ok=(name,cond,extra)=>{if(!cond)fails.push(name+(extra?` (${extra})`:''));
       await p.click(`#mcalGrid [data-mcal-d="${ym}-04"]`);await p.waitForTimeout(250);
       const panel=await p.evaluate(()=>({pn:document.querySelector('#mcalPanel .mcal-nm')?.textContent.trim(),tot:document.querySelector('#mcalPanel .dpx-rc-total')?.textContent.trim(),rows:[...document.querySelectorAll('#mcalPanel .dpx-rc-item-row')].map(r=>r.textContent.replace(/\s+/g,' ').trim())}));
       const alg=await p.evaluate(()=>{const tx=s=>{const g=document.createRange();g.selectNodeContents(document.querySelector(s));return Math.round(g.getClientRects()[0].left)};return [tx('.mcal-nm'),tx('.mcal-dc .dpx-rc-item-name')];});
+      const sz=await p.evaluate(()=>{const t=getComputedStyle(document.querySelector('#mcalPanel .mcal-pr .dpx-rc-total')),a=getComputedStyle(document.querySelector('#mcalPanel .dpx-rc-item-amt'));const r=e=>Math.round(document.querySelector(e).getBoundingClientRect().right);return {same:t.fontSize===a.fontSize,blue:t.color!==a.color,right:r('#mcalPanel .mcal-pr .dpx-rc-total')-r('#mcalPanel .dpx-rc-item-amt')};});
+      ok(tag+'날짜 카드 합계: 아래 줄 금액과 같은 크기·파란색·오른쪽 끝 정렬',sz.same&&sz.blue&&Math.abs(sz.right)<=2,JSON.stringify(sz));
       ok(tag+'참석자 이름 시작 = 가게 이름 시작(같은 세로선)',alg[0]===alg[1],JSON.stringify(alg));
       ok(tag+'4일 참석자(나 포함, 영수증에 적은 순서)',panel.pn==='조상현 · 이영환',panel.pn);
       ok(tag+'4일 합계 = 1,003,000원',panel.tot==='1,003,000원',panel.tot);
