@@ -31,8 +31,8 @@ function _mcalByDate(){
 }
 function _mcalYmd(y,m,d){return `${y}-${String(m).padStart(2,'0')}-${String(d).padStart(2,'0')}`;}
 // 달력 칸 이름: 1~2명은 전부, 3명 이상은 '첫 이름 외 N명'(N = 나머지 전부, 나 포함)
-function _mcalCellName(u){const n=u.names,o=u.others;return n.length<=3?n.join(', '):`${o[0]}, ${o[1]} 외 ${n.length-2}명`;} // 3명까지 전부, 4명부터 앞 두 명 + 외 N명(나 포함 인원 기준)
-function _mcalCellAlt(u){const n=u.names;return n.length<=2?'':`${u.others[0]} 외 ${n.length-1}명`;} // 칸이 좁아 안 들어가면 첫 이름 외 N명으로
+function _mcalCellName(u){const n=u.names;return n.length<=3?n.join(', '):`${n[0]}, ${n[1]} 외 ${n.length-2}명`;} // 3명까지 전부, 4명부터 적은 순서 앞 두 명 + 외 N명(나 포함 인원 기준)
+function _mcalCellAlt(u){const n=u.names;return n.length<=2?'':`${n[0]} 외 ${n.length-1}명`;} // 칸이 좁아 안 들어가면 첫 이름 외 N명으로
 function _mcalRecTime(r,u){
   const t=_mtgTime(r),d=r.date||'';
   const dl=(d&&d!==u.date)?`${+d.slice(5,7)}/${+d.slice(8,10)}`:'';
@@ -122,7 +122,7 @@ function mcalPaintPanel(){
 function mcalFit(){
   document.querySelectorAll('#mcalPanel .mcal-pr').forEach(mt=>{
     const names=mt.dataset.names.split('|'),nm=mt.querySelector('.mcal-nm'),box=mt.nextElementSibling;
-    const me=normalizeName(getMyName()),first=names.find(n=>n!==me)||names[0]; // 접힌 글자는 나 말고 첫 사람 기준
+    const first=names[0]; // 적은 순서의 첫 사람
     nm.innerHTML=escapeHtml(names.join(' · '));box.innerHTML='';
     if(nm.scrollWidth<=nm.clientWidth+1)return;
     const open=_MCAL.open.has(mt.dataset.k);

@@ -58,6 +58,8 @@ const ok=(name,cond,extra)=>{if(!cond)fails.push(name+(extra?` (${extra})`:''));
       // 4일 선택
       await p.click(`#mcalGrid [data-mcal-d="${ym}-04"]`);await p.waitForTimeout(250);
       const panel=await p.evaluate(()=>({pn:document.querySelector('#mcalPanel .mcal-nm')?.textContent.trim(),tot:document.querySelector('#mcalPanel .dpx-rc-total')?.textContent.trim(),rows:[...document.querySelectorAll('#mcalPanel [data-mcal-open]')].map(r=>r.textContent.replace(/\s+/g,' ').trim())}));
+      const alg=await p.evaluate(()=>{const tx=s=>{const g=document.createRange();g.selectNodeContents(document.querySelector(s));return Math.round(g.getClientRects()[0].left)};return [tx('.mcal-nm'),tx('.mcal-dc .dpx-rc-item-name')];});
+      ok(tag+'참석자 이름 시작 = 가게 이름 시작(같은 세로선)',alg[0]===alg[1],JSON.stringify(alg));
       ok(tag+'4일 참석자(나 포함, 영수증에 적은 순서)',panel.pn==='조상현 · 이영환',panel.pn);
       ok(tag+'4일 합계 = 1,003,000원',panel.tot==='1,003,000원',panel.tot);
       ok(tag+'4일 차수 3줄·시간·자정 넘김 날짜',panel.rows.length===3&&/늘푸른정육식당.*1차 · 20:33.*110,000원/.test(panel.rows[0])&&/축제 노래연습장.*3차 · \d+\/5 05:41.*850,000원/.test(panel.rows[2]),JSON.stringify(panel.rows));
@@ -72,7 +74,7 @@ const ok=(name,cond,extra)=>{if(!cond)fails.push(name+(extra?` (${extra})`:''));
       await p.click(`#mcalGrid [data-mcal-d="${ym}-20"]`);await p.waitForTimeout(250);
       const collapsed=await cnt('#mcalPanel .mcal-tg');
       if(w<=780){
-        ok(tag+'폰 8명 = 접힘(신유철 외 7명)',collapsed===1&&/신유철 외 7명/.test(await txt('#mcalPanel .mcal-tg')||''));
+        ok(tag+'폰 8명 = 접힘(조상현 외 7명)',collapsed===1&&/조상현 외 7명/.test(await txt('#mcalPanel .mcal-tg')||''));
         await p.click('#mcalPanel .mcal-tg');await p.waitForTimeout(200);
         const full=await p.evaluate(()=>[...document.querySelectorAll('#mcalPanel .mcal-full span')].map(e=>e.textContent.trim()));
         ok(tag+'펼치면 8명 전체(적은 순서 그대로, 나 포함)',full.length===8&&full[0]==='조상현'&&full[1]==='신유철',JSON.stringify(full));
