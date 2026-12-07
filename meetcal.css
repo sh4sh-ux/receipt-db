@@ -83,3 +83,8 @@
   .mcal-li-n span{white-space:nowrap}
   .mcal-li-t{font-weight:800;font-size:14.5px;white-space:nowrap}
 }
+
+/* 헤더 부제: 합계는 오른쪽 끝(금액 열과 같은 오른쪽 선)·굵게·진하게 */
+.mcal-sub{display:flex;justify-content:space-between;align-items:baseline;gap:12px;width:100%}
+.mcal-sub-l{min-width:0}
+.mcal-sub-t{flex:none;font-weight:700;color:var(--label);font-size:14px;margin-right:4px}

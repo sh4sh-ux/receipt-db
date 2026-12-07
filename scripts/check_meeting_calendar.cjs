@@ -60,8 +60,8 @@ const ok=(name,cond,extra)=>{if(!cond)fails.push(name+(extra?` (${extra})`:''));
         await p.evaluate(()=>{_MCAL.sel='';mcalPaintGrid();mcalPaintPanel();}); // 뒤 검사가 날짜를 처음부터 누르도록 되돌림
       }
       // 처음엔 월 요약 카드(날짜를 고르기 전) — 만남 3회·함께한 사람 7명·총 지출
-      const sum=await p.evaluate(()=>document.getElementById('mainSub').textContent.trim());
-      ok(tag+'헤더 부제: 만남 3회·7명·1,641,000원',/만남 3회 · 7명 · 1,641,000원/.test(sum),sum);
+      const sum=await p.evaluate(()=>{const l=document.querySelector('#mainSub .mcal-sub-l'),t=document.querySelector('#mainSub .mcal-sub-t');const tr=t.getBoundingClientRect(),ms=document.getElementById('mainSub').getBoundingClientRect();return l.textContent.trim()+' · '+t.textContent.trim()+'|'+(Math.abs(tr.right+4-ms.right)<=2)+'|'+getComputedStyle(t).fontWeight;});
+      ok(tag+'헤더 부제: 만남 3회·7명 + 합계 오른쪽 끝·굵게',/만남 3회 · 7명 · 1,641,000원\|true\|700/.test(sum),sum);
       ok(tag+'월 요약에 자주 만난 사람 칩',await cnt('#mcalPanel .psn-pchip')>=3);
       if(w>780){
         const ln=await p.evaluate(()=>{const c=[...document.querySelectorAll('#mcalGrid .mcal-c')];const dow=document.querySelector('.mcal-dow span');return {first:getComputedStyle(c[0]).borderLeftWidth,second:getComputedStyle(c[1]).borderLeftWidth,last:getComputedStyle(c[6]).borderRightWidth,dowAlign:getComputedStyle(dow).textAlign,dowLeft:Math.round(dow.getBoundingClientRect().left+parseFloat(getComputedStyle(dow).paddingLeft)),numLeft:Math.round(c[0].querySelector('.mcal-n').getBoundingClientRect().left)};});

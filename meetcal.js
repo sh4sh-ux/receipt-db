@@ -83,7 +83,11 @@ function mcalPaintGrid(){
   mcalPaintList(by,Y,M);
   const lb=document.getElementById('mcalLabel');if(lb)lb.textContent=`${Y}년 ${M}월`;
   const tb=document.getElementById('mcalToday');if(tb)tb.classList.toggle('dpx-on',_MCAL.ym===_todayYMD().slice(0,7));
-  const sub=document.getElementById('mainSub');if(sub){const sm=_mcalMonthSummary();sub.textContent=sm.count?`${M}월 · 만남 ${sm.count}회 · ${sm.people}명 · ${fmtMoney(sm.total)}원`:`${M}월 · 만남 없음`;}if(sub&&_MCAL.filt.length)sub.textContent+=(_MCAL.filt.length?` · ${_MCAL.filt.join('·')}와 함께`:'');
+  const sub=document.getElementById('mainSub');if(sub){ // 부제: 왼쪽 '12월 · 만남 5회 · 8명', 합계는 오른쪽 끝에 굵고 진하게(목록의 금액 열과 같은 오른쪽 선)
+    const sm=_mcalMonthSummary();
+    const left=sm.count?`${M}월 · 만남 ${sm.count}회 · ${sm.people}명`:`${M}월 · 만남 없음`;
+    sub.innerHTML=`<span class="mcal-sub"><span class="mcal-sub-l">${escapeHtml(left+(_MCAL.filt.length?` · ${_MCAL.filt.join('·')}와 함께`:''))}</span>${sm.count?`<b class="mcal-sub-t">${fmtMoney(sm.total)}원</b>`:''}</span>`;
+  }
 }
 // 폰 [목록]: 그 달 만남을 날짜순 한 줄씩(이름은 쪼개지 않고 이름 단위로 줄바꿈) — 줄을 누르면 그날 카드(날짜 누른 것과 같음)
 function mcalPaintList(by,Y,M){
