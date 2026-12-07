@@ -88,3 +88,5 @@
 .mcal-sub{display:flex;justify-content:space-between;align-items:baseline;gap:12px;width:100%}
 .mcal-sub-l{min-width:0}
 .mcal-sub-t{flex:none;font-weight:700;color:var(--label);font-size:14px;margin-right:4px}
+/* 폰 목록: 누른 줄 바로 아래로 펼쳐지는 날짜 카드 */
+.mcal-list .mcal-panel{margin:4px 0 10px}

@@ -92,6 +92,8 @@ function mcalPaintGrid(){
 // 폰 [목록]: 그 달 만남을 날짜순 한 줄씩(이름은 쪼개지 않고 이름 단위로 줄바꿈) — 줄을 누르면 그날 카드(날짜 누른 것과 같음)
 function mcalPaintList(by,Y,M){
   const box=document.getElementById('mcalList');if(!box)return;
+  const panel=document.getElementById('mcalPanel');
+  if(panel&&panel.parentElement===box)box.after(panel); // 목록을 다시 그리기 전에 날짜 카드를 제자리(목록 아래)로
   const root=document.getElementById('mcalRoot');if(root)root.classList.toggle('mcal-vl',_MCAL.view==='list');
   document.querySelectorAll('#mcalVseg [data-mcal-view]').forEach(b=>b.classList.toggle('on',b.dataset.mcalView===_MCAL.view));
   const days=[...by.keys()].filter(d=>d.slice(0,7)===_MCAL.ym).sort();
@@ -100,6 +102,10 @@ function mcalPaintList(by,Y,M){
     const [y,m,dd]=d.split('-').map(Number),wd=_MCAL_W[new Date(y,m-1,dd).getDay()];
     return `<button type="button" class="mcal-li${d===_MCAL.sel?' sel':''}" data-mcal-d="${d}"><span class="mcal-li-a"><span class="mcal-li-d">${m}/${dd}(${wd})</span><span class="mcal-li-n">${u.names.map(n=>`<span>${escapeHtml(n)}</span>`).join(', ')}</span></span><span class="mcal-li-t">${fmtMoney(u.total)}원</span></button>`;
   }).join('')).join('');
+  if(panel&&_MCAL.view==='list'&&_MCAL.sel){ // 목록에서 누른 날의 카드는 그 줄(들) 바로 아래로 펼쳐진다
+    const rows=box.querySelectorAll(`.mcal-li[data-mcal-d="${_MCAL.sel}"]`);
+    if(rows.length)rows[rows.length-1].after(panel);
+  }
 }
 // 월 요약(거른 사람 반영): 만남 횟수·함께한 사람 수·총 지출·자주 만난 사람
 function _mcalMonthSummary(){

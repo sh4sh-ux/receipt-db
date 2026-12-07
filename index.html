@@ -59,7 +59,7 @@
 // 설치형 앱은 온라인에서 항상 최신 문서를 먼저 받고, 연결이 끊긴 경우에만
 // 버전별 앱 셸 캐시로 되돌아간다. 새 워커가 활성화되면 열린 옛 문서를 한 번만 자동 갱신한다.
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'||location.hostname==='127.0.0.1')){
-  const _swVersion='v6.08';
+  const _swVersion='v6.09';
   let _swRegistration=null,_swReloading=false;
   const _checkAppUpdate=async()=>{
     try{
@@ -4885,7 +4885,7 @@ body.picker-modal-open{overscroll-behavior:none;}
 //   ⑧ 분담 칩 여백. ⑨ 참석 내역 인원/분담금 우측정렬. ⑩ 전역 tabular-nums(더치페이식 숫자·콤마 정렬).
 // v3.35 — 사람별 분담 정확도: 한턱(treat)·깍두기(splitExclude/제외) + '참석자별 분담'→'사람별 분담'(적응형
 //   부제) + 이름 클릭→인물 검색. 계산은 _receiptShare/_participantSplit 단일 진실원으로 통일.
-const APP_VERSION='v6.08';
+const APP_VERSION='v6.09';
 
 const _desktopPickerMq=window.matchMedia('(hover:hover) and (pointer:fine)');
 const THEME_STORAGE_KEY='receiptDbTheme';
@@ -10066,8 +10066,18 @@ function _mtgCompactTitle(recs){
 }
 // 참석자 union = 각 receipt receiptPeople 합집합(정확일치, 원본 불변, 등장 순서 유지).
 function _mtgPeopleUnion(recs){
-  const seen=new Set(),out=[];
-  for(const r of _mtgSortByDate(recs)){for(const n of receiptPeople(r)){if(!seen.has(n)){seen.add(n);out.push(n);}}}
+  // 사용자가 영수증에 적은 순서를 지킨다: 참석자가 가장 많은 영수증(같으면 먼저 것)의 순서를 바탕으로, 거기 없는 사람은 그 사람이 있던 영수증에서 바로 앞 사람 뒤에 끼운다
+  const lists=_mtgSortByDate(recs).map(r=>[...receiptPeople(r)]);
+  if(!lists.length)return [];
+  let base=0;lists.forEach((l,i)=>{if(l.length>lists[base].length)base=i;});
+  const out=[...lists[base]];
+  for(const l of lists){
+    l.forEach((n,i)=>{
+      if(out.includes(n))return;
+      let at=0;for(let k=i-1;k>=0;k--){const j=out.indexOf(l[k]);if(j>=0){at=j+1;break;}}
+      out.splice(at,0,n);
+    });
+  }
   return out;
 }
 // 공용 오버레이(데스크탑 중앙 카드 / 모바일 하단 시트). 잔재 제거 후 새로 연다.
