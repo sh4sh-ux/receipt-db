@@ -2,7 +2,7 @@
  * ⚠️ 저장·Dropbox·동기화는 건드리지 않는다. 만남 묶음 규칙은 기존 _mtgUnits(사람 탭과 같은 함수)를 그대로 쓴다.
  * 참석자 이름에는 항상 나를 포함한다(맨 뒤) — 인원수 계산이 어긋나지 않게. 클래스 접두어 mcal- (meetcal.css). */
 let _mcalOn=false;
-const _MCAL={ym:'',sel:'',filt:[],open:new Set(),rc:new Set(),inited:false};
+const _MCAL={ym:'',sel:'',filt:[],open:new Set(),dpx:{rc:new Set(),open:new Set()},inited:false};
 const _MCAL_W=['일','월','화','수','목','금','토'];
 
 // 달력에 올릴 만남: 나 + 1명 이상이 함께한 묶음. date = 시작일(여러 날에 걸쳐도 시작한 날 한 칸).
@@ -110,17 +110,8 @@ function mcalPaintPanel(){
   if(!us.length){box.innerHTML=`<div class="mcal-empty">${m}월 ${d}일(${wd})은 만남이 없어요.</div>`;return;}
   box.innerHTML=`<div class="dpx-record-list">`+us.map((u,ui)=>{
     const ord=u.recs.length>=2;
-    const rows=u.recs.map((r,i)=>{
-      const tl=_mcalRecTime(r,u),meta=[ord?`${i+1}차`:'',tl].filter(Boolean).join(' · ');
-      const ic=typeof _dpxIcon==='function'?_dpxIcon(r.category||autocategorize(r.store)||'기타'):'';
-      // 줄을 누르면 사람 탭 기록 카드처럼 품목 표가 펼쳐진다(표 안 '영수증 ›'이 영수증 화면으로)
-      const its=r.items||[],rid=escapeHtml(r.id),rop=_MCAL.rc.has(r.id);
-      const trs=its.map(it=>{const a=it.amount||0,neg=a<0;return `<tr><td${neg?' class="dpx-rc-neg"':''}>${escapeHtml(it.name||'')}</td><td class="dpx-rc-qty">${it.quantity||1}</td><td class="dpx-rc-unit${neg?' dpx-rc-neg':''}">${it.unitPrice?fmtMoney(it.unitPrice):''}</td><td${neg?' class="dpx-rc-neg"':''}>${fmtMoney(a)}</td></tr>`;}).join('');
-      const sm=its.reduce((a,it)=>a+(it.amount||0),0),df=sm-(r.total||0);
-      const audit=its.length?(df===0?`<span class="dpx-receipt-audit dpx-ok">✓ 합계 일치</span>`:`<span class="dpx-receipt-audit dpx-bad">합계 ${df>0?'+':'−'}${fmtMoney(Math.abs(df))}원 차이</span>`):'';
-      const tbl=its.length?`<div class="dpx-rc-receipt-wrap${rop?' dpx-open':''}"><table class="dpx-rc-receipt-tbl"><colgroup><col><col><col><col></colgroup><thead><tr><th>품목명</th><th>수량</th><th>단가</th><th>금액</th></tr></thead><tbody>${trs}</tbody><tfoot><tr><td><span class="dpx-rc-foot-summary">합계${audit}</span></td><td colspan="2" class="dpx-rc-foot-cell"><button type="button" class="dpx-rc-foot-link" data-mcal-open="${rid}">영수증<span class="dpx-rc-foot-arrow">›</span></button></td><td>${fmtMoney(sm)}</td></tr></tfoot></table></div>`:'';
-      const chev=tbl?`<span class="dpx-rc-chev${rop?' dpx-open':''}"><svg viewBox="0 0 24 24" fill="none"><path d="M6 9l6 6 6-6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>`:'';
-      return `<div class="dpx-rc-item-row dpx-rc-3line" role="button" tabindex="0" ${tbl?`data-mcal-rc="${rid}"`:`data-mcal-open="${rid}"`}><span class="dpx-pay-ic">${ic}</span><div class="dpx-rc-item-info"><div class="dpx-rc-item-name-row"><span class="dpx-rc-item-name">${escapeHtml(r.store||'(매장명 없음)')}</span></div>${meta?`<div class="dpx-rc-item-meta">${escapeHtml(meta)}</div>`:''}</div>${chev}<span class="dpx-rc-item-amt">${fmtMoney(r.total||0)}원</span></div>${tbl}`;}).join('');
+    // 지출 내역 줄·품목 표 = 사람 탭 기록 카드(더치페이 기록 카드)와 같은 함수(_dpxRowsHtml) — 줄마다 결제자·참석자, 눌러서 품목 표
+    const rows=_dpxRowsHtml({id:u.id,recs:u.recs},_MCAL.dpx,{lbl:(r,i)=>[ord?`${i+1}차`:'',_mcalRecTime(r,u)].filter(Boolean).join(' · ')});
     return `<div class="dpx-record-card mcal-dc"><div class="mcal-dh">${ui===0?`<div class="dpx-rc-date">${m}월 ${d}일 (${wd})${us.length>1?` · 만남 ${us.length}회`:''}</div>`:''}<div class="mcal-pr" data-k="${escapeHtml(u.id)}" data-names="${escapeHtml(u.names.join('|'))}"><div class="mcal-pn"><span class="mcal-l">참석자</span><span class="mcal-nm">${escapeHtml(u.names.join(' · '))}</span></div><div class="dpx-rc-total">${fmtMoney(u.total)}원</div></div><div class="mcal-fullbox"></div></div>${rows}</div>`;
   }).join('')+`</div>`;
   mcalFit();
@@ -152,7 +143,7 @@ function mcalRevealPanel(){
   sc.scrollBy({top:Math.min(want,Math.max(0,limit)),behavior:'smooth'});
 }
 function mcalMove(delta){
-  _MCAL.rc.clear();
+  _MCAL.dpx.rc.clear();
   const [y,m]=_MCAL.ym.split('-').map(Number);
   const n=new Date(y,m-1+delta,1);
   _MCAL.ym=`${n.getFullYear()}-${String(n.getMonth()+1).padStart(2,'0')}`;
@@ -209,8 +200,8 @@ function mcalOpen(){
     if(!root){return;}
     let t;
     if((t=e.target.closest('[data-mcal-mv]'))){mcalMove(+t.dataset.mcalMv);return;}
-    if(e.target.closest('[data-mcal-today]')){const n=_todayYMD();_MCAL.ym=n.slice(0,7);_MCAL.sel='';_MCAL.rc.clear();mcalPaintGrid();mcalPaintPanel();return;}
-    if((t=e.target.closest('[data-mcal-d]'))){_MCAL.rc.clear();_MCAL.sel=_MCAL.sel===t.dataset.mcalD?'':t.dataset.mcalD;mcalPaintGrid();mcalPaintPanel();if(_MCAL.sel&&_isMobileLayout())mcalRevealPanel();return;} // 같은 날을 다시 누르면 월 요약으로 // 폰: 아래 목록이 화면에 들어오게
+    if(e.target.closest('[data-mcal-today]')){const n=_todayYMD();_MCAL.ym=n.slice(0,7);_MCAL.sel='';_MCAL.dpx.rc.clear();mcalPaintGrid();mcalPaintPanel();return;}
+    if((t=e.target.closest('[data-mcal-d]'))){_MCAL.dpx.rc.clear();_MCAL.sel=_MCAL.sel===t.dataset.mcalD?'':t.dataset.mcalD;mcalPaintGrid();mcalPaintPanel();if(_MCAL.sel&&_isMobileLayout())mcalRevealPanel();return;} // 같은 날을 다시 누르면 월 요약으로 // 폰: 아래 목록이 화면에 들어오게
     if(e.target.closest('[data-mcal-qx]')){const q=document.getElementById('mcalQ');if(q){q.value='';q.focus();}mcalSuggest('');return;} // 입력칸 ✕ = 쓴 글자 지우기
     if((t=e.target.closest('[data-mcal-add]'))){mcalAdd(t.dataset.mcalAdd);return;}
     if((t=e.target.closest('[data-mcal-rm]'))){_MCAL.filt=_MCAL.filt.filter(n=>n!==t.dataset.mcalRm);mcalPaintAll();return;}
@@ -220,15 +211,13 @@ function mcalOpen(){
       _MCAL.open.has(k)?_MCAL.open.delete(k):_MCAL.open.add(k);
       mcalFit();return;
     }
-    if((t=e.target.closest('[data-mcal-rc]'))){
-      const id=t.dataset.mcalRc,w=t.nextElementSibling;if(!w||!w.classList.contains('dpx-rc-receipt-wrap'))return;
-      const op=w.classList.toggle('dpx-open');t.querySelector('.dpx-rc-chev')?.classList.toggle('dpx-open',op);
-      op?_MCAL.rc.add(id):_MCAL.rc.delete(id);return;
+    if(e.target.closest('[data-dpx="rcpt"]')||e.target.closest('[data-dpx="open"]')){ // 줄 = 품목 표 펼침, 표 안 '영수증 ›' = 영수증 화면(뒤로 = 달력)
+      if(e.target.closest('[data-dpx="open"]'))_detailCrumbNext='만남';
+      _psnDpxClick(e,_MCAL.dpx);return;
     }
-    if((t=e.target.closest('[data-mcal-open]'))){_detailCrumbNext='만남';selectReceipt(t.dataset.mcalOpen);return;}
   });
   document.addEventListener('mousedown',e=>{if(e.target.closest&&e.target.closest('.mcal-sg'))e.preventDefault();}); // 눌러도 입력칸 포커스가 안 빠지게
-  document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target&&e.target.matches&&e.target.matches('[data-mcal-open],[data-mcal-rc]')){e.preventDefault();e.target.click();}});
+  document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target&&e.target.matches&&e.target.matches('[data-dpx="rcpt"]')){e.preventDefault();e.target.click();}});
   document.addEventListener('input',e=>{if(e.target&&e.target.id==='mcalQ')mcalSuggest(e.target.value);});
   document.addEventListener('keydown',e=>{
     if(!e.target||e.target.id!=='mcalQ')return;

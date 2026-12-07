@@ -104,11 +104,11 @@ const ok=(name,cond,extra)=>{if(!cond)fails.push(name+(extra?` (${extra})`:''));
       // 줄을 누르면 품목 표가 펼쳐지고(영수증 화면으로 가지 않음), 다시 누르면 접힘, 표 안 '영수증 ›'이 영수증을 연다
       const vis=()=>p.evaluate(()=>{const w=document.querySelector('#mcalPanel .dpx-rc-receipt-wrap');return !!w&&w.classList.contains('dpx-open')&&w.getClientRects().length>0;});
       ok(tag+'처음엔 품목 표 접힘',!(await vis()));
-      await p.click('#mcalPanel [data-mcal-rc]');await p.waitForTimeout(200);
+      await p.click('#mcalPanel [data-dpx="rcpt"]');await p.waitForTimeout(200);
       ok(tag+'줄 누르면 품목 표 펼침(영수증 화면 아님)',(await vis())&&await p.evaluate(()=>document.getElementById('mcalRoot')!==null));
-      await p.click('#mcalPanel [data-mcal-rc]');await p.waitForTimeout(200);
+      await p.click('#mcalPanel [data-dpx="rcpt"]');await p.waitForTimeout(200);
       ok(tag+'다시 누르면 접힘',!(await vis()));
-      await p.click('#mcalPanel [data-mcal-rc]');await p.waitForTimeout(200);
+      await p.click('#mcalPanel [data-dpx="rcpt"]');await p.waitForTimeout(200);
       await p.click('#mcalPanel .dpx-rc-foot-link');await p.waitForTimeout(700);
       ok(tag+'차수 줄 = 영수증 상세',await p.evaluate(()=>/^rec_a/.test(selectedId||'')));
       ok(tag+'뒤로 글자 = 만남',/만남/.test(await txt('#backToSummaryBtn')||''));
