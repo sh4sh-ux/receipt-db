@@ -59,7 +59,7 @@
 // 설치형 앱은 온라인에서 항상 최신 문서를 먼저 받고, 연결이 끊긴 경우에만
 // 버전별 앱 셸 캐시로 되돌아간다. 새 워커가 활성화되면 열린 옛 문서를 한 번만 자동 갱신한다.
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'||location.hostname==='127.0.0.1')){
-  const _swVersion='v5.91';
+  const _swVersion='v5.92';
   let _swRegistration=null,_swReloading=false;
   const _checkAppUpdate=async()=>{
     try{
@@ -4876,7 +4876,7 @@ body.picker-modal-open{overscroll-behavior:none;}
 //   ⑧ 분담 칩 여백. ⑨ 참석 내역 인원/분담금 우측정렬. ⑩ 전역 tabular-nums(더치페이식 숫자·콤마 정렬).
 // v3.35 — 사람별 분담 정확도: 한턱(treat)·깍두기(splitExclude/제외) + '참석자별 분담'→'사람별 분담'(적응형
 //   부제) + 이름 클릭→인물 검색. 계산은 _receiptShare/_participantSplit 단일 진실원으로 통일.
-const APP_VERSION='v5.91';
+const APP_VERSION='v5.92';
 
 const _desktopPickerMq=window.matchMedia('(hover:hover) and (pointer:fine)');
 const THEME_STORAGE_KEY='receiptDbTheme';
@@ -9983,8 +9983,13 @@ function _openPersonDetail(type,initFilter){
           subHtml:[escapeHtml(fmtDateKor(r.date)),`${escapeHtml(nm)} <span class="pa-t">${fmtMoney(x)}원</span>`,`${escapeHtml(me)} <span class="pa-m">${fmtMoney(y)}원</span>`,`${receiptPeople(r).size}명`,r.treat?escapeHtml(payer(r))+' 한턱':''].filter(Boolean).join(' · ')};}),
         foot:k=>{const [x,y]=tot(k);return {label:`${nm} ${fmtMoney(x)}원 · ${me}`, amount:y};}});
     }else{
-      const tr=k=>scoped[k].filter(r=>r.treat===true&&[nm,me].includes(normalizeName(r.paidBy)));
-      _pdShell({title:'한턱', subtitle:`${nm} · ${me} 한턱낸 영수증 · 영수증 금액 그대로`, defaultFilter:'all', filters:F,
+      const whoK=_psnTreatWho||'me';
+      const tr0=_dpxTreatRecs(_dpxPeriodRecs('all'),whoK,nm,me);
+      const trK={all:tr0,duo:_dpxTreatRecs(_dpxPeriodRecs('duo'),whoK,nm,me),grp:_dpxTreatRecs(_dpxPeriodRecs('grp'),whoK,nm,me)};
+      const tr=k=>trK[k]||tr0;
+      const whoName=whoK==='me'?me:whoK==='srch'?nm:'기타';
+      const per=_psnDpx.all?'전체 기간':`${_psnDpx.ym.slice(0,4)}년 ${+_psnDpx.ym.slice(5)}월`;
+      _pdShell({title:'한턱', subtitle:`${whoName} 한턱 · ${per} · ${tr0.length}건 · 영수증 금액 그대로`, defaultFilter:'all', filters:F,
         rows:k=>sortD(tr(k)).map(r=>({r, bar:barOf(r), rightHtml:`${fmtMoney(r.total||0)}원`, subHtml:escapeHtml(sub(r,[who(normalizeName(r.paidBy))+' 한턱',`${receiptPeople(r).size}명`]))})),
         foot:k=>({label:'합계', amount:sumT(tr(k))})});
     }
@@ -10506,6 +10511,7 @@ function _psnJosa(word,withBatchim,withoutBatchim){ // 표시용 조사(이/가)
 // 사람 탭 요약 = 더치페이 '기록 보관함'과 같은 모양(월 이동 + 요약 카드 + 펼쳐지는 기록 카드).
 // 스타일은 dpcard.css(더치페이 v8.53에서 그대로 가져옴, 클래스 접두어 dpx-). ⚠️ 주황색은 범례(점)에서만 쓴다.
 let _psnDpx={all:true,ym:'',open:new Set(),rc:new Set()};
+let _psnTreatWho=''; // [한턱] 창을 연 칸(me|srch|etc)
 let _psnDpxD=null; // 마지막으로 그린 사람({tgt,me}) — 월·범위를 바꿀 때 다시 그리는 데 쓴다
 const _DPX_L='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>';
 const _DPX_R='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>';
@@ -10521,6 +10527,19 @@ function _dpxIcon(cat){
   const k=m[normalizeCategory(cat)]||'receipt';
   return (window.DPX_ICONS&&window.DPX_ICONS[k])||'';
 }
+// 요약 카드와 [한턱] 창이 같은 영수증을 보도록 한 곳에서 고른다(월·범위가 같아야 카드의 🎉 금액 = 창 합계).
+function _dpxPeriodRecs(seg){
+  const st=_psnDpx;
+  const inSeg=u=>seg==='all'||(seg==='duo'?!!u.duo:!u.duo);
+  const inPeriod=u=>st.all||(u.date||'').slice(0,7)===st.ym;
+  const recs=[];const seen=new Set();
+  _dpxUnits().filter(u=>inSeg(u)&&inPeriod(u)).forEach(u=>u.recs.forEach(r=>{if(!seen.has(r.id)){seen.add(r.id);recs.push(r);}}));
+  return recs;
+}
+function _dpxTreatRecs(recs,who,tgt,me){
+  const t=normalizeName(tgt),m=normalizeName(me);
+  return recs.filter(r=>{if(r.treat!==true)return false;const pb=normalizeName(r.paidBy);return who==='me'?pb===m:who==='srch'?pb===t:(pb!==t&&pb!==m);});
+}
 function _dpxInnerHtml(){
   const d=_psnDpxD;if(!d)return '';
   const {tgt,me}=d, st=_psnDpx;
@@ -10531,7 +10550,7 @@ function _dpxInnerHtml(){
   const inSeg=u=>seg==='all'||(seg==='duo'?!!u.duo:!u.duo);
   const inPeriod=u=>st.all||(u.date||'').slice(0,7)===st.ym;
   const units=all.filter(u=>inSeg(u)&&inPeriod(u));
-  const recs=[];const seen=new Set();units.forEach(u=>u.recs.forEach(r=>{if(!seen.has(r.id)){seen.add(r.id);recs.push(r);}}));
+  const recs=_dpxPeriodRecs(seg);
   const ymLbl=ym=>{const [y,m]=ym.split('-');return `${y}년 ${+m}월`;};
   const first=months[0]||st.ym;
   const lbl=st.all?'전체 기록':ymLbl(st.ym);
@@ -10550,7 +10569,7 @@ function _dpxInnerHtml(){
   const buckets=[{k:'me',lbl:me,v:sM,t:mA},{k:'srch',lbl:tgt,v:sT,t:tA}];if(oth>0)buckets.push({k:'etc',lbl:'기타',v:oth,t:recs.filter(r=>r.treat===true&&!new Set([tgt,me]).has(normalizeName(r.paidBy))).reduce((a,r)=>a+(r.total||0),0)});
   const pcts=_dpxPct(buckets.map(b=>b.v),T);
   const short=n=>{n=String(n||'');return escapeHtml(n.length>5?n.slice(0,5)+'…':n);};
-  const spendRows=buckets.map((b,i)=>`<div class="dpx-hmn-stat-col"${b.k==='etc'?'':` role="button" tabindex="0" data-psnd="paid" data-scope="${seg}"`}><span class="dpx-hmn-stat-col-lbl dpx-hmn-spend-lbl${b.k==='etc'?'':' dpx-'+b.k}">${short(b.lbl)} 지출</span><div class="dpx-hmn-stat-col-right">${b.t>0?`<span class="dpx-hmn-treat" data-psnd="treatn" data-scope="${seg}">🎉 ${fmtMoney(b.t)}</span>`:''}<span class="dpx-hmn-pct">${pcts[i]}%</span><span class="dpx-hmn-stat-col-val dpx-hmn-spend-val dpx-${b.k}">${fmtMoney(b.v)}원</span></div></div>`).join('');
+  const spendRows=buckets.map((b,i)=>`<div class="dpx-hmn-stat-col"${b.k==='etc'?'':` role="button" tabindex="0" data-psnd="paid" data-scope="${seg}"`}><span class="dpx-hmn-stat-col-lbl dpx-hmn-spend-lbl${b.k==='etc'?'':' dpx-'+b.k}">${short(b.lbl)} 지출</span><div class="dpx-hmn-stat-col-right">${b.t>0?`<span class="dpx-hmn-treat" data-psnd="treatn" data-who="${b.k}" data-scope="${seg}">🎉 ${fmtMoney(b.t)}</span>`:''}<span class="dpx-hmn-pct">${pcts[i]}%</span><span class="dpx-hmn-stat-col-val dpx-hmn-spend-val dpx-${b.k}">${fmtMoney(b.v)}원</span></div></div>`).join('');
   const days=[...new Set(all.map(m=>m.date).filter(Boolean))].sort();
   let cad='';if(days.length>=3){const span=(new Date(days[days.length-1])-new Date(days[0]))/86400000;cad=`보통 ${Math.max(1,Math.round(span/(days.length-1)))}일마다`;}
   const lastD=all.find(u=>u.date)?.date||'';
@@ -11841,7 +11860,7 @@ async function renderDetail(){
         return;
       }
       const pd=e.target.closest('[data-psnd]');
-      if(pd&&body.contains(pd)){e.preventDefault();const t=pd.dataset.psnd;_openPersonDetail(t,t==='place'?pd.dataset.store:pd.dataset.scope);return;}
+      if(pd&&body.contains(pd)){e.preventDefault();const t=pd.dataset.psnd;_psnTreatWho=t==='treatn'?(pd.dataset.who||'me'):'';_openPersonDetail(t,t==='place'?pd.dataset.store:pd.dataset.scope);return;}
       const mo=e.target.closest('[data-psnmore]');
       if(mo&&body.contains(mo)){
         e.preventDefault();

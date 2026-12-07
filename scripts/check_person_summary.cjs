@@ -60,7 +60,7 @@ const ok=(name,cond,extra)=>{if(!cond)fails.push(name+(extra?` (${extra})`:''));
       await p.click('[data-dpx="seg"][data-k="all"]');await p.waitForTimeout(120);
       await p.click('[data-dpx="all"]');await p.waitForTimeout(120);
       ok(tag+'월별 = 2026년 11월·카드 2장',(await txt('.dpx-hmn-label'))==='2026년 11월'&&await cnt('.dpx-record-card')===2);
-      ok(tag+'최신 달에서 다음 비활성',await p.evaluate(()=>document.querySelector('[data-dpx="next"]').disabled));
+      ok(tag+'다음 달 버튼 = 오늘 달 이후면 비활성',await p.evaluate(()=>document.querySelector('[data-dpx="next"]').disabled===('2026-11'>=_todayYMD().slice(0,7))));
       await p.click('[data-dpx="prev"]');await p.waitForTimeout(120);
       ok(tag+'이전 달 = 10월·카드 1장',(await txt('.dpx-hmn-label'))==='2026년 10월'&&await cnt('.dpx-record-card')===1);
       ok(tag+'가장 오래된 달에서 이전 비활성',await p.evaluate(()=>document.querySelector('[data-dpx="prev"]').disabled));
@@ -71,6 +71,20 @@ const ok=(name,cond,extra)=>{if(!cond)fails.push(name+(extra?` (${extra})`:''));
         ok(tag+name+' 열림',re.test(await txt('.mtg-sheet .mtg-sheet-title')||''));
         await p.keyboard.press('Escape');await p.waitForTimeout(350);
       }
+      // 🎉 한턱 금액을 누르면 그 금액(월·범위·누가)에 해당하는 영수증만 — 창 합계 = 칩 금액
+      for(const mode of ['all','prev']){
+        if(mode==='prev'){await p.click('[data-dpx="all"]');await p.waitForTimeout(120);await p.click('[data-dpx="prev"]');await p.waitForTimeout(120);}
+        const n=await cnt('.dpx-hmn-treat[data-psnd="treatn"]');
+        ok(tag+'한턱 칩 있음('+mode+')',n>0);
+        for(let i=0;i<n;i++){
+          const chip=await p.evaluate(i=>{const e=document.querySelectorAll('.dpx-hmn-treat[data-psnd="treatn"]')[i];return +e.textContent.replace(/[^\d]/g,'');},i);
+          await p.evaluate(i=>document.querySelectorAll('.dpx-hmn-treat[data-psnd="treatn"]')[i].click(),i);await p.waitForTimeout(400);
+          const foot=await p.evaluate(()=>+((document.querySelector('.mtg-sheet .duo-drill-foot')||{textContent:''}).textContent.replace(/[^\d]/g,'')));
+          ok(tag+'한턱 창 합계 = 칩 금액('+mode+' #'+i+')',foot===chip&&chip>0);
+          await p.keyboard.press('Escape');await p.waitForTimeout(350);
+        }
+      }
+      await p.click('[data-dpx="all"]');await p.waitForTimeout(120);
       ok(tag+'지출 없는 만남·만남 관리 버튼',await cnt('#relMtgGather')===1&&await cnt('#relMtgConfirmed')===1);
       await p.click('#relMtgConfirmed');await p.waitForTimeout(500);
       ok(tag+'만남 관리 = 만남 창',/만남/.test(await txt('.mtg-sheet .mtg-sheet-title')||''));
