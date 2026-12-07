@@ -59,7 +59,7 @@
 // 설치형 앱은 온라인에서 항상 최신 문서를 먼저 받고, 연결이 끊긴 경우에만
 // 버전별 앱 셸 캐시로 되돌아간다. 새 워커가 활성화되면 열린 옛 문서를 한 번만 자동 갱신한다.
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'||location.hostname==='127.0.0.1')){
-  const _swVersion='v5.94';
+  const _swVersion='v5.95';
   let _swRegistration=null,_swReloading=false;
   const _checkAppUpdate=async()=>{
     try{
@@ -1127,9 +1127,16 @@ button.rel-duo-side{border:none;background:none;padding:0;margin:0;font:inherit;
 .rel-duo-unknown:hover{color:var(--text-secondary);}
 .rel-duo-unknown:hover .rel-duo-go{opacity:1;color:var(--blue-txt);}
 .rel-duo-unknown:focus-visible{outline:2px solid var(--blue);outline-offset:2px;border-radius:var(--rs);}
-.duo-drill-foot{display:flex;align-items:baseline;justify-content:space-between;margin-top:10px;padding-top:12px;border-top:1px solid var(--divider);}
-.duo-drill-foot span{font-size:var(--fs-secondary);color:var(--text-secondary);}
-.duo-drill-foot b{font-size:15px;font-weight:700;color:var(--text-primary);font-variant-numeric:tabular-nums;}
+.pd-filter .pd-sum{flex-basis:100%;display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-top:2px;padding-top:10px;border-top:1px solid var(--divider);}
+.pd-filter .pd-sum span{font-size:var(--fs-secondary);color:var(--text-secondary);}
+.pd-filter .pd-sum-pair{flex-wrap:wrap;row-gap:4px;}
+.pd-filter .pd-sum-pair em{font-style:normal;}
+@media(max-width:780px){.pd-filter .pd-sum-pair em{display:none;}}
+.pd-filter .pd-sum-r{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px 14px;margin-left:auto;}
+.pd-filter .pd-sum-p{display:inline-flex;align-items:baseline;gap:5px;white-space:nowrap;}
+.pd-filter .pd-sum-p i{width:7px;height:7px;border-radius:50%;align-self:center;display:inline-block;}
+.pd-filter .pd-sum-p i.t{background:var(--amber);}.pd-filter .pd-sum-p i.m{background:var(--blue);}
+.pd-filter .pd-sum b{font-size:15px;font-weight:700;color:var(--text-primary);font-variant-numeric:tabular-nums;}
 .rel-ratio{margin-top:14px;}
 .rel-ratio-bar{display:flex;height:6px;border-radius:999px;overflow:hidden;background:var(--fill2);}
 .rrb-tgt{background:var(--label3);}
@@ -4876,7 +4883,7 @@ body.picker-modal-open{overscroll-behavior:none;}
 //   ⑧ 분담 칩 여백. ⑨ 참석 내역 인원/분담금 우측정렬. ⑩ 전역 tabular-nums(더치페이식 숫자·콤마 정렬).
 // v3.35 — 사람별 분담 정확도: 한턱(treat)·깍두기(splitExclude/제외) + '참석자별 분담'→'사람별 분담'(적응형
 //   부제) + 이름 클릭→인물 검색. 계산은 _receiptShare/_participantSplit 단일 진실원으로 통일.
-const APP_VERSION='v5.94';
+const APP_VERSION='v5.95';
 
 const _desktopPickerMq=window.matchMedia('(hover:hover) and (pointer:fine)');
 const THEME_STORAGE_KEY='receiptDbTheme';
@@ -9904,7 +9911,12 @@ function _openPersonDetailShell(cfg){
     const foot=cfg.foot?cfg.foot(fkey):null;
     const legendHtml=(cfg.legend&&rows.some(x=>x.bar))?`<div class="mtl-lg" aria-label="점 색 = 결제한 사람"><span><i class="t"></i>${escapeHtml(cfg.legend[0])} 결제</span><span><i class="m"></i>${escapeHtml(cfg.legend[1])} 결제</span>${rows.some(x=>x.bar==='n')?'<span><i class="n"></i>제3자 결제</span>':''}</div>`:'';
     const chipsHtml=(cfg.filters&&cfg.filters.length>1)?cfg.filters.map(f=>`<button type="button" class="pd-fchip${f.key===fkey?' on':''}" data-k="${escapeHtml(f.key)}">${escapeHtml(f.label)}</button>`).join(''):'';
-    const filterHtml=(chipsHtml||legendHtml)?`<div class="pd-filter">${chipsHtml}${legendHtml}</div>`:'';
+    // 합계는 맨 아래가 아니라 칩 줄 아래에 붙여 둔다(긴 목록에서도 스크롤 없이 보이도록 칩 줄과 함께 고정).
+    // 합계가 두 사람 몫(foot.pair)이면 이름·금액을 같은 모양으로 나란히(결제 밸런스). 점 색 = 범례와 같다.
+    const sumHtml=(foot&&rows.length)?(foot.pair
+      ?`<div class="pd-sum pd-sum-pair"><span>합계<em> · ${rows.length}건</em></span><div class="pd-sum-r">${foot.pair.map(([n,a,bar])=>`<span class="pd-sum-p"><i class="${bar}"></i>${escapeHtml(n)} <b>${fmtMoney(a)}원</b></span>`).join('')}</div></div>`
+      :`<div class="pd-sum"><span>${foot.label==='합계'?`합계 · ${rows.length}건`:escapeHtml(foot.label)}</span><b>${fmtMoney(foot.amount)}원</b></div>`):'';
+    const filterHtml=(chipsHtml||legendHtml||sumHtml)?`<div class="pd-filter">${chipsHtml}${legendHtml}${sumHtml}</div>`:'';
     const listHtml=rows.length?rows.map(row=>`<button type="button" class="pd-row${row.bar?' pb-'+row.bar:''}" data-open="${escapeHtml(row.r.id)}">
         <span class="pd-row-store">${escapeHtml(row.r.store||'(매장명 없음)')}</span>
         <span class="pd-row-right${cfg.emphasizeRight?' em':''}">${row.rightHtml}${row.tagHtml||''}</span>
@@ -9917,8 +9929,7 @@ function _openPersonDetailShell(cfg){
       ${cfg.metaExtraHtml||''}
       ${filterHtml}
       <div class="mtg-sheet-divider"></div>
-      <div class="pd-list">${listHtml}</div>
-      ${(foot&&rows.length)?`<div class="duo-drill-foot"><span>${escapeHtml(foot.label)}</span><b>${fmtMoney(foot.amount)}원</b></div>`:''}`;
+      <div class="pd-list">${listHtml}</div>`;
     card.querySelector('#pdX').onclick=close;
     card.querySelectorAll('.pd-fchip[data-k]').forEach(b=>b.onclick=()=>{fkey=b.dataset.k;paint();});
     card.querySelectorAll('.pd-row[data-open]').forEach(b=>b.onclick=()=>{const id=b.dataset.open;if(cfg.navCtx)_ovNavCtx={...cfg.navCtx,filter:fkey,label:cfg.title};close(()=>selectReceipt(id));});
@@ -9983,7 +9994,7 @@ function _openPersonDetail(type,initFilter){
         metaExtraHtml:'',
         rows:k=>sortD(scoped[k]).map(r=>{const [x,y]=shares(r);return {r, bar:barOf(r), rightHtml:`${fmtMoney(r.total||0)}원`,
           subHtml:[escapeHtml(fmtDateKor(r.date)),`${escapeHtml(nm)} <span class="pa-t">${fmtMoney(x)}원</span>`,`${escapeHtml(me)} <span class="pa-m">${fmtMoney(y)}원</span>`,`${receiptPeople(r).size}명`,r.treat?escapeHtml(payer(r))+' 한턱':''].filter(Boolean).join(' · ')};}),
-        foot:k=>{const [x,y]=tot(k);return {label:`${nm} ${fmtMoney(x)}원 · ${me}`, amount:y};}});
+        foot:k=>{const [x,y]=tot(k);return {label:'합계', amount:x+y, pair:[[nm,x,'t'],[me,y,'m']]};}});
     }else{
       const whoK=_psnTreatWho||'me';
       const tr0=_dpxTreatRecs(_dpxPeriodRecs('all'),whoK,nm,me);

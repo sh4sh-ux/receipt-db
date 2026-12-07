@@ -78,7 +78,7 @@ const ok=(name,cond,extra)=>{if(!cond)fails.push(name+(extra?` (${extra})`:''));
         const cols=await p.evaluate(()=>[...document.querySelectorAll('.dpx-hmn-stat-col[data-psnd="paid"]')].length);
         for(let i=0;i<cols;i++){
           await p.evaluate(i=>document.querySelectorAll('.dpx-hmn-stat-col[data-psnd="paid"] .dpx-hmn-stat-col-lbl')[i].click(),i);await p.waitForTimeout(400);
-          const ft=await p.evaluate(()=>((document.querySelector('.mtg-sheet .duo-drill-foot')||{textContent:''}).textContent.match(/[\d,]+(?=원)/g)||[]).map(x=>+x.replace(/,/g,'')));
+          const ft=await p.evaluate(()=>[...document.querySelectorAll('.mtg-sheet .pd-sum b')].map(e=>+e.textContent.replace(/[^\d]/g,'')));
           ok(tag+'결제 밸런스 창 합계 = 카드 지출('+mode+')',ft.length>=2&&ft[0]===vals[1]&&ft[1]===vals[0]);
           await p.keyboard.press('Escape');await p.waitForTimeout(350);
         }
@@ -92,7 +92,7 @@ const ok=(name,cond,extra)=>{if(!cond)fails.push(name+(extra?` (${extra})`:''));
         for(let i=0;i<n;i++){
           const chip=await p.evaluate(i=>{const e=document.querySelectorAll('.dpx-hmn-treat[data-psnd="treatn"]')[i];return +e.textContent.replace(/[^\d]/g,'');},i);
           await p.evaluate(i=>document.querySelectorAll('.dpx-hmn-treat[data-psnd="treatn"]')[i].click(),i);await p.waitForTimeout(400);
-          const foot=await p.evaluate(()=>+((document.querySelector('.mtg-sheet .duo-drill-foot')||{textContent:''}).textContent.replace(/[^\d]/g,'')));
+          const foot=await p.evaluate(()=>+((document.querySelector('.mtg-sheet .pd-sum b')||{textContent:''}).textContent.replace(/[^\d]/g,'')));
           ok(tag+'한턱 창 합계 = 칩 금액('+mode+' #'+i+')',foot===chip&&chip>0);
           // 제3자(나·상대 말고 낸 사람)가 결제한 줄은 회색 점 — 빈 자리가 아니다
           const dots=await p.evaluate(()=>[...document.querySelectorAll('.mtg-sheet .pd-row.pb-n')].map(r=>{const c=getComputedStyle(r,'::before');return c.width==='7px'&&c.backgroundColor!=='rgba(0, 0, 0, 0)';}));
