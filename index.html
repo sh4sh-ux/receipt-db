@@ -59,7 +59,7 @@
 // 설치형 앱은 온라인에서 항상 최신 문서를 먼저 받고, 연결이 끊긴 경우에만
 // 버전별 앱 셸 캐시로 되돌아간다. 새 워커가 활성화되면 열린 옛 문서를 한 번만 자동 갱신한다.
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'||location.hostname==='127.0.0.1')){
-  const _swVersion='v6.19';
+  const _swVersion='v6.20';
   let _swRegistration=null,_swReloading=false;
   const _checkAppUpdate=async()=>{
     try{
@@ -4908,7 +4908,7 @@ body.picker-modal-open{overscroll-behavior:none;}
 //   ⑧ 분담 칩 여백. ⑨ 참석 내역 인원/분담금 우측정렬. ⑩ 전역 tabular-nums(더치페이식 숫자·콤마 정렬).
 // v3.35 — 사람별 분담 정확도: 한턱(treat)·깍두기(splitExclude/제외) + '참석자별 분담'→'사람별 분담'(적응형
 //   부제) + 이름 클릭→인물 검색. 계산은 _receiptShare/_participantSplit 단일 진실원으로 통일.
-const APP_VERSION='v6.19';
+const APP_VERSION='v6.20';
 
 const _desktopPickerMq=window.matchMedia('(hover:hover) and (pointer:fine)');
 const THEME_STORAGE_KEY='receiptDbTheme';
@@ -16084,6 +16084,7 @@ async function dbxSyncNow(force=false,upload=true){
       const archived=await _dbxArchivePending();
       if(archived>0)toast(`사진 ${archived}장을 완료 JPG·PDF로 정리했어요`,{type:'success',duration:4000});
       if(typeof mnlUploadPending==='function')await mnlUploadPending(); // 붙여 둔 설명서 파일 → Dropbox 설명서 폴더
+      if(typeof mnlMigrateFlat==='function')await mnlMigrateFlat(); // 옛 위치(메뉴얼/·날짜 폴더)의 설명서 → 설명서/ 바로 아래·새 이름
     }
     if((upload||scanned>0)&&downloadOk!==false)await dbxSyncUpload(); // 로컬 최신본 올리기
   }finally{

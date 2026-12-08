@@ -15,7 +15,7 @@ const ok=(name,cond,extra)=>{if(!cond)fails.push(name+(extra?` (${extra})`:''));
 
 // 가짜 Dropbox: 파일 저장·같은 경로 add 충돌·다운로드·이동 기록. 지우기(delete)는 호출되면 안 된다.
 function fakeDropbox(){
-  const files=new Map(),log={moves:[],deletes:0,uploads:[],overwrites:0};
+  const files=new Map(),log={moves:[],renames:[],deletes:0,uploads:[],overwrites:0};
   const hdr=r=>JSON.parse(r.headers()['dropbox-api-arg']||'{}');
   const route=async(route)=>{
     const rq=route.request(),u=rq.url();
@@ -27,7 +27,13 @@ function fakeDropbox(){
       files.set(a.path,rq.postDataBuffer());log.uploads.push(a.path);return json({path_display:a.path});
     }
     if(/files\/download$/.test(u)){const a=hdr(rq),b=files.get(a.path);if(!b)return route.fulfill({status:409,body:'path/not_found'});return route.fulfill({status:200,contentType:'application/octet-stream',body:b});}
-    if(/files\/move_v2$/.test(u)){const j=JSON.parse(rq.postData()||'{}');const b=files.get(j.from_path);if(!b)return json({error_summary:'from_lookup/not_found/'},409);files.delete(j.from_path);files.set(j.to_path,b);log.moves.push([j.from_path,j.to_path]);return json({metadata:{}});}
+    if(/files\/move_v2$/.test(u)){
+      const j=JSON.parse(rq.postData()||'{}');const b=files.get(j.from_path);if(!b)return json({error_summary:'from_lookup/not_found/'},409);
+      if(j.autorename===false){                                             // 이름 바꾸기·옮기기(설명서 정리) — 같은 이름이 있으면 실패, 덮어쓰지 않는다
+        if(files.has(j.to_path))return json({error_summary:'to/conflict/file/..'},409);
+        files.delete(j.from_path);files.set(j.to_path,b);log.renames.push([j.from_path,j.to_path]);return json({metadata:{}});
+      }
+      files.delete(j.from_path);files.set(j.to_path,b);log.moves.push([j.from_path,j.to_path]);return json({metadata:{}});}
     if(/files\/(delete|permanently_delete)/.test(u)){log.deletes++;return json({});}
     if(/create_folder_v2$/.test(u))return json({metadata:{}});
     return json({error_summary:'not_found/'},409);   // 동기화 쪽 호출은 모두 '없음' — 이 검사는 설명서만 본다
@@ -147,6 +153,29 @@ function fakeDropbox(){
       if(await saveBtn.count()){await saveBtn.click();await p.waitForTimeout(700);
         const after=await p.evaluate(async()=>{const r=await dbGet('receipts','rec_m1');return {n:(r.manuals||[]).map(a=>a.id),notes:r.notes};});
         ok(tag+'상세 저장 뒤에도 설명서 유지(그 사이 늘어난 것 포함)',after.n.includes('man_keep')&&after.n.includes('man_new')&&after.notes==='메모 수정',JSON.stringify(after));
+      }
+      // ── 옛 위치의 설명서를 '설명서/날짜 가게 - 제목.확장자'로 옮김(v6.20): 옮기기만·덮어쓰기/삭제 없음·이미 평평한 것·없는 것은 건드리지 않음
+      {
+        const R='/07_Apps/영수증(RECEIPT-DB)',A=R+'/설명서/2026-12-0x 코스트코 하남점/EDIFICE_687521_KR.pdf',B=R+'/메뉴얼/2026-12-08 코스트코 하남점/b.pdf',C=R+'/설명서/이미 평평한 파일.pdf',D=R+'/메뉴얼/없는 파일.pdf';
+        for(const [k,v] of [[A,'AAA'],[B,'BBB'],[C,'CCC']])fd.files.set(k,Buffer.from(v));
+        const before=fd.files.size;
+        await p.evaluate(async ([ym,A,B,C,D])=>{
+          await dbPut('receipts',{id:'rec_mig',date:ym+'-08',time:'12:00',store:'코스트코 하남점',total:1000,items:[],paidBy:'조상현',participants:[],category:'쇼핑',createdAt:nowISO(),updatedAt:nowISO(),
+            manuals:[{id:'mg_a',kind:'file',title:'EDIFICE 조립 설명서',fileName:'EDIFICE_687521_KR.pdf',mime:'application/pdf',size:3,path:A,addedAt:nowISO()},
+                     {id:'mg_b',kind:'file',title:'EDIFICE 조립 설명서',fileName:'b.pdf',mime:'application/pdf',size:3,path:B,addedAt:nowISO()},
+                     {id:'mg_c',kind:'file',title:'평평',fileName:'c.pdf',mime:'application/pdf',size:3,path:C,addedAt:nowISO()},
+                     {id:'mg_d',kind:'file',title:'없음',fileName:'d.pdf',mime:'application/pdf',size:3,path:D,addedAt:nowISO()},
+                     {id:'mg_e',kind:'link',title:'링크',url:'https://x.com',addedAt:nowISO()}]});
+          await loadAll();},[ym,A,B,C,D]);
+        const n1=await p.evaluate(()=>mnlMigrateFlat());
+        const mg=await p.evaluate(async()=>Object.fromEntries((await dbGet('receipts','rec_mig')).manuals.map(a=>[a.id,a.path||''])));
+        const D2=`${R}/설명서/${ym}-08 코스트코 하남점 - EDIFICE 조립 설명서`;
+        ok(tag+'옮기기: 옛 위치 파일 2개를 설명서/ 바로 아래 새 이름으로(같은 이름은 (2))',n1===2&&mg.mg_a===D2+'.pdf'&&mg.mg_b===D2+' (2).pdf',JSON.stringify([n1,mg]));
+        ok(tag+'옮기기: 내용 그대로·옛 위치는 비고 새 위치에 있음',fd.files.get(mg.mg_a)+''==='AAA'&&fd.files.get(mg.mg_b)+''==='BBB'&&!fd.files.has(A)&&!fd.files.has(B),[...fd.files.keys()].join(' | '));
+        ok(tag+'옮기기: 이미 평평한 것·없는 파일의 경로는 그대로',mg.mg_c===C&&mg.mg_d===D&&fd.files.has(C),JSON.stringify(mg));
+        ok(tag+'옮기기: 파일 수 그대로(복사·삭제·덮어쓰기 없음)',fd.files.size===before&&fd.log.deletes===0&&fd.log.overwrites===0&&fd.log.renames.length===2,`${fd.files.size}/${before}/${JSON.stringify(fd.log.renames.length)}`);
+        const n2=await p.evaluate(()=>mnlMigrateFlat());
+        ok(tag+'옮기기: 두 번째는 할 일 없음(이미 끝난 것은 다시 안 건드림)',n2===0&&fd.log.renames.length===2,String(n2));
       }
       // 삭제 = 메타 제거 + Dropbox 정리 보관함으로 이동(지우기 호출 없음)
       await p.evaluate(async()=>{ // 파일 줄이 있는 상태로 되돌림
