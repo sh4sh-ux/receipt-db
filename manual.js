@@ -62,7 +62,12 @@ function mnlMatch(r,q){
   const a=l.find(a=>[a.title,a.memo,a.fileName,a.url].some(s=>String(s||'').toLowerCase().includes(q)));
   return a?(a.title||'메뉴얼'):'';
 }
-function mnlHitHtml(r,q){const t=mnlMatch(r,q);return t?`<div class="mnl-hit">메뉴얼 · ${escapeHtml(t)}</div>`:'';}
+// 검색 중에는 메뉴얼이 붙은 영수증마다 ‘메뉴얼 · 제목’을 보여 준다(맞은 메뉴얼이 있으면 그 제목, 없으면 첫 번째 · 둘 이상이면 ‘외 N개’)
+function mnlHitHtml(r,q){
+  const l=mnlList(r);if(!l.length||!String(q||'').trim())return '';
+  const t=mnlMatch(r,q)||l[0].title||'메뉴얼';
+  return `<div class="mnl-hit">메뉴얼 · ${escapeHtml(t)}${l.length>1?` 외 ${l.length-1}개`:''}</div>`;
+}
 
 // ── 파일 본문
 async function _mnlBlob(a){
@@ -129,6 +134,13 @@ function mnlKick(){   // 붙인 직후: 파일 올리고 → 동기화(메타 �
 }
 
 // ── 추가
+// 파일 제목 기본값 = ‘<첫 품목> 설명서’(품목이 없으면 가게 이름) — 파일 이름(EDIFICE_687521_KR 같은)은 뜻을 알 수 없고 검색에 안 걸린다. 파일 이름은 fileName에 그대로 남는다.
+function _mnlDefaultTitle(rid,f){
+  const r=receipts.find(x=>x.id===rid)||{};
+  const it=(r.items||[]).map(i=>String(i&&i.name||'').trim()).find(Boolean);
+  const base=_mnlSafe(it||r.store||'').slice(0,30);
+  return base?base+' 설명서':(_mnlSafe(f.name.replace(/\.[^.]+$/,''))||'메뉴얼');
+}
 async function mnlAddFiles(rid,files){
   let n=0;
   for(const f of files){
@@ -137,7 +149,7 @@ async function mnlAddFiles(rid,files){
     if(f.size>_MNL_MAX){toast(`${f.name}: 30MB가 넘어 붙일 수 없어요`,{type:'warning'});continue;}
     const id=_mnlNewId(),mime=f.type||(pdf?'application/pdf':'image/jpeg');
     await dbPut('manuals',{id,blob:f,mime});
-    const title=_mnlSafe(f.name.replace(/\.[^.]+$/,''))||'메뉴얼';
+    const title=_mnlDefaultTitle(rid,f);
     await _mnlMutate(rid,l=>{l.push({id,kind:'file',title,fileName:f.name,mime,size:f.size,path:'',addedAt:nowISO()});});
     n++;
   }

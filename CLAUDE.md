@@ -367,7 +367,7 @@ P오플레 클래식 플레인 1+1 680.0g | 1 | 3,980 | 3,980
 - 영수증 상세 `메뉴얼` 칸(메모 위, `mnlDecorateReceipt`)에 **파일(PDF·이미지, 30MB↓)·링크(http/https만)·메모**를 붙인다. 메타 = `receipt.manuals[{id,kind:'file'|'link'|'memo',title,url,memo,fileName,mime,size,path,addedAt}]` → 영수증과 함께 동기화·JSON 백업. **파일 본문은 sync JSON·백업에 넣지 않는다**: IndexedDB `manuals`(DB_VER 3) + Dropbox `/07_Apps/영수증(RECEIPT-DB)/메뉴얼/<날짜 가게>/제목.확장자`(`mnlUploadPending`, 동기화 끝에서도 돈다). 다른 기기는 열 때 `_mnlBlob`이 `path`로 내려받아 저장.
 - ⚠️ Dropbox 규칙: 올릴 땐 `mode:'add'`·`autorename:false`(같은 이름이면 `(2)`…, 덮어쓰기·사본 금지), 지울 땐 `_dbxTrash`뿐. 영수증을 지워도 Dropbox 메뉴얼 파일은 두고 로컬 본문만 지운다. 제목을 고쳐도 Dropbox 파일 이름은 처음 그대로.
 - 저장 경로 규칙: 상세 저장은 `_dbNow.manuals`를 보존(그 사이 다른 기기가 늘린 것 포함), 복사본(`_duplicateReceipt`)은 `manuals`를 가져가지 않는다. 변경은 `_mnlMutate`로 최신 레코드에만 쓴다(`_putScanPath`와 같은 이유).
-- 목록: `_cardHtml`의 클립 배지, 검색 `mnlMatch`(제목·메모·파일 이름·주소, ‘메뉴얼’·‘첨부’면 붙인 영수증 전부) + `.mnl-hit`, 내역 칩 `data-photo-filter="manual"`.
+- 목록: `_cardHtml`의 클립 배지, 검색 `mnlMatch`(제목·메모·파일 이름·주소, ‘메뉴얼’·‘첨부’면 붙인 영수증 전부) + `.mnl-hit`(검색 중 메뉴얼이 붙은 영수증마다 `메뉴얼 · 제목 외 N개`를 항상 표시, v6.16). 파일 제목 기본값 = `<첫 품목> 설명서`(`_mnlDefaultTitle`, 파일 이름은 `fileName`에만), 내역 칩 `data-photo-filter="manual"`.
 - 보류: ‘번역 요청 복사’(ChatGPT 등에 붙여 번역을 받아 메모에 붙이는 방식 — 외부 API 금지 원칙), 첨부 공유. 실기기(iOS PWA)에서 PDF 열기(`window.open('')` 먼저 열기)는 확인 필요.
 - 검사: `check_manual.cjs`(가짜 Dropbox).
 
