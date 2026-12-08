@@ -94,6 +94,11 @@ async function mnlOpenFile(a){
 
 // ── 올리기(Dropbox '설명서/날짜 가게 - 제목.확장자')
 let _mnlUploading=false;
+// '날짜 가게 - 제목'(확장자 앞까지) — 폴더에서 이름만 봐도 어느 영수증의 무슨 설명서인지 알도록
+function _mnlFlatBase(r,a){
+  const head=[_mnlSafe(r.date),_mnlSafe(r.store).slice(0,28)].filter(Boolean).join(' '),title=_mnlSafe(a.title)||'설명서';
+  return ((head?head+' - ':'')+title).slice(0,110);
+}
 async function _mnlUploadOne(r,a,blob){
   await _dbxResolveRoot();
   // 날짜 폴더 없이 '설명서/' 바로 아래에 둔다(폴더만 열면 설명서가 다 보이게). 어느 영수증 것인지 이름만 봐도 알도록
@@ -102,10 +107,9 @@ async function _mnlUploadOne(r,a,blob){
   await _dbxEnsureFolder(dir);
   const token=await _dbxToken();
   const ext=_mnlExt(a.fileName)||(_mnlIsPdf(a)?'pdf':'jpg');
-  const head=[_mnlSafe(r.date),_mnlSafe(r.store).slice(0,28)].filter(Boolean).join(' '),title=_mnlSafe(a.title)||'설명서';
-  const base=(head?head+' - ':'')+title;
+  const base=_mnlFlatBase(r,a);
   for(let i=1;i<=9;i++){
-    const path=`${dir}/${base.slice(0,110)}${i>1?` (${i})`:''}.${ext}`;
+    const path=`${dir}/${base}${i>1?` (${i})`:''}.${ext}`;
     const resp=await fetch('https://content.dropboxapi.com/2/files/upload',{method:'POST',
       headers:{'Authorization':'Bearer '+token,'Content-Type':'application/octet-stream','Dropbox-API-Arg':_dbxApiArg({path,mode:'add',autorename:false,mute:true})},body:blob});
     if(resp.ok)return path;
@@ -128,6 +132,40 @@ async function mnlUploadPending(){
     }
   }catch(e){console.warn('mnlUploadPending',e.message||e);}
   finally{_mnlUploading=false;}
+  return n;
+}
+// ── 옛 위치('메뉴얼/…'·'설명서/<날짜 가게>/…')의 파일을 '설명서/날짜 가게 - 제목.확장자'로 옮긴다(v6.20).
+// ⚠️ 옮기기만 한다 — move_v2(autorename:false)라 같은 이름이 있으면 실패하고 (2)… 로 다시 시도하며 덮어쓰지 않고, 지우지 않는다. 옮긴 뒤 영수증의 path를 고친다.
+// 이미 '설명서/' 바로 아래면 건너뛰므로 끝난 파일은 다시 건드리지 않고, 파일이 없으면(다른 기기가 먼저 옮김 등) path를 그대로 둔다.
+let _mnlMigrating=false;
+async function mnlMigrateFlat(){
+  if(_mnlMigrating||typeof dbxIsConnected!=='function'||!dbxIsConnected())return 0;
+  _mnlMigrating=true;let n=0;
+  try{
+    await _dbxResolveRoot();
+    const dir=_DBX_DATA_DIR+'/설명서',dk=_pkey(dir);
+    const todo=[];
+    for(const r of receipts)for(const a of mnlList(r))if(a.kind==='file'&&a.path&&_pkey(a.path.replace(/\/[^/]*$/,''))!==dk)todo.push([r,a]);
+    if(!todo.length)return 0;
+    await _dbxEnsureFolder(dir);
+    const token=await _dbxToken();
+    for(const [r,a] of todo){
+      const ext=_mnlExt(a.path)||_mnlExt(a.fileName)||(_mnlIsPdf(a)?'pdf':'jpg'),base=_mnlFlatBase(r,a);
+      let moved='';
+      for(let i=1;i<=9&&!moved;i++){
+        const to=`${dir}/${base}${i>1?` (${i})`:''}.${ext}`;
+        const resp=await fetch('https://api.dropboxapi.com/2/files/move_v2',{method:'POST',headers:{'Authorization':'Bearer '+token,'Content-Type':'application/json'},
+          body:JSON.stringify({from_path:a.path,to_path:to,autorename:false,allow_ownership_transfer:false})});
+        if(resp.ok){moved=to;break;}
+        const t=await resp.text();
+        if(t.includes('from_lookup/not_found'))break;          // 이미 없음 — path는 건드리지 않는다
+        if(!t.includes('conflict')){console.warn('mnl migrate',t);break;}
+      }
+      if(moved){await _mnlMutate(r.id,l=>{const x=l.find(y=>y.id===a.id);if(x&&x.path===a.path)x.path=moved;});n++;mnlRefresh(r.id);}
+    }
+  }catch(e){console.warn('mnlMigrateFlat',e.message||e);}
+  finally{_mnlMigrating=false;}
+  if(n&&typeof toast==='function')toast(`설명서 ${n}개를 새 위치로 옮겼어요`,{type:'success',duration:4000});
   return n;
 }
 let _mnlKickT=0;
