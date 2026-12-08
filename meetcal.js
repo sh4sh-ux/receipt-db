@@ -83,11 +83,15 @@ function mcalPaintGrid(){
   mcalPaintList(by,Y,M);
   const lb=document.getElementById('mcalLabel');if(lb)lb.textContent=`${Y}년 ${M}월`;
   const tb=document.getElementById('mcalToday');if(tb)tb.classList.toggle('dpx-on',_MCAL.ym===_todayYMD().slice(0,7));
-  const sub=document.getElementById('mainSub');if(sub){ // 부제: 왼쪽 '12월 · 만남 5회 · 8명', 합계는 오른쪽 끝에 굵고 진하게(목록의 금액 열과 같은 오른쪽 선)
+  const sub=document.getElementById('mainSub');if(sub){ // 헤더: 왼쪽 부제 + 오른쪽 2줄 표(라벨·금액 모두 오른쪽 정렬, 금액 열 폭 고정 — 억 단위까지)
     const sm=_mcalMonthSummary();
     const left=sm.count?`${M}월 · 만남 ${sm.count}회 · ${sm.people}명`:`${M}월 · 만남 없음`;
-    sub.innerHTML=`<span class="mcal-sub"><span class="mcal-sub-l">${escapeHtml(left+(_MCAL.filt.length?` · ${_MCAL.filt.join('·')}와 함께`:''))}</span>${sm.count?`<b class="mcal-sub-t">${fmtMoney(sm.total)}원</b>`:''}</span>`;
+    let dl='날짜 선택',dv='-',has=false;
+    if(_MCAL.sel&&_MCAL.sel.slice(0,7)===_MCAL.ym){const [,mm,dd]=_MCAL.sel.split('-').map(Number);dl=`${mm}월 ${dd}일 계`;dv=fmtMoney((by.get(_MCAL.sel)||[]).reduce((x,u)=>x+(u.total||0),0))+'원';has=true;}
+    sub.innerHTML=`<span class="mcal-sub"><span class="mcal-sub-l">${escapeHtml(left+(_MCAL.filt.length?` · ${_MCAL.filt.join('·')}${_psnJosa(_MCAL.filt[_MCAL.filt.length-1],'과','와')} 함께`:''))}</span>`
+      +`<span class="mcal-hd"><span class="mcal-hd-l">${M}월 총액</span><b class="mcal-hd-v">${fmtMoney(sm.total)}원</b><span class="mcal-hd-l${has?'':' mcal-hd-off'}">${escapeHtml(dl)}</span><b class="mcal-hd-v mcal-hd-day${has?'':' mcal-hd-off'}">${escapeHtml(dv)}</b></span></span>`;
   }
+
 }
 // 폰 [목록]: 그 달 만남을 날짜순 한 줄씩(이름은 쪼개지 않고 이름 단위로 줄바꿈) — 줄을 누르면 그날 카드(날짜 누른 것과 같음)
 function mcalPaintList(by,Y,M){
@@ -151,7 +155,7 @@ function mcalFit(){
     if(open)box.innerHTML=`<div class="mcal-full">${names.map(n=>`<span>${escapeHtml(n)}</span>`).join('')}</div>`;
   });
 }
-function mcalPaintAll(){mcalPaintChips();mcalPaintGrid();mcalPaintPanel();}
+function mcalPaintAll(){mcalPaintChips();mcalPaintGrid();mcalPaintPanel();if(!_isMobileLayout()&&typeof renderSide==='function')renderSide();} // 왼쪽 목록의 거른 사람 표시도 맞춘다
 
 // 폰: 날짜 카드가 아래 탭바에 가려질 때만 최소한으로 올린다(달력 머리가 헤더 밑으로 잘려 들어가지 않게 — 카드 머리가 화면 중간쯤에 오면 멈춤)
 function mcalRevealPanel(){
@@ -165,6 +169,20 @@ function mcalRevealPanel(){
   const want=top-(room-160);
   sc.scrollBy({top:Math.min(want,Math.max(0,limit)),behavior:'smooth'});
 }
+// PC: 날짜를 누르면 날짜 카드 제목이 화면 위쪽에 오도록 내려 주고, 선택을 풀거나 달을 바꾸면 달력 맨 위로
+function _mcalScroller(){const pn=document.getElementById('mcalPanel');let sc=pn&&pn.parentElement;while(sc&&!(sc.scrollHeight>sc.clientHeight+1&&/(auto|scroll)/.test(getComputedStyle(sc).overflowY)))sc=sc.parentElement;return sc||null;}
+function mcalScrollPC(toPanel){
+  const sc=_mcalScroller();if(!sc)return;
+  if(!toPanel){sc.scrollTo({top:0,behavior:'smooth'});return;}
+  const pn=document.getElementById('mcalPanel');if(!pn)return;
+  sc.scrollBy({top:pn.getBoundingClientRect().top-sc.getBoundingClientRect().top-12,behavior:'smooth'});
+}
+// 왼쪽 사람 목록(PC)에서 이름을 누르면 달력을 유지한 채 그 사람으로 거르기(다시 누르면 해제)
+function mcalTogglePerson(name){
+  if(!name)return;
+  if(_MCAL.filt.includes(name))_MCAL.filt=_MCAL.filt.filter(n=>n!==name);else _MCAL.filt.push(name);
+  mcalPaintAll();
+}
 function mcalMove(delta){
   _MCAL.dpx.rc.clear();
   const [y,m]=_MCAL.ym.split('-').map(Number);
@@ -172,6 +190,7 @@ function mcalMove(delta){
   _MCAL.ym=`${n.getFullYear()}-${String(n.getMonth()+1).padStart(2,'0')}`;
   _MCAL.sel=''; // 달을 바꾸면 월 요약으로
   mcalPaintGrid();mcalPaintPanel();
+  if(!_isMobileLayout())mcalScrollPC(false);
 }
 function mcalSuggest(q){
   const box=document.getElementById('mcalSug');if(!box)return;
@@ -227,7 +246,7 @@ function mcalOpen(){
     if((t=e.target.closest('[data-mcal-view]'))){_MCAL.view=t.dataset.mcalView;mcalPaintGrid();return;}
     if((t=e.target.closest('[data-mcal-mv]'))){mcalMove(+t.dataset.mcalMv);return;}
     if(e.target.closest('[data-mcal-today]')){const n=_todayYMD();_MCAL.ym=n.slice(0,7);_MCAL.sel='';_MCAL.dpx.rc.clear();mcalPaintGrid();mcalPaintPanel();return;}
-    if((t=e.target.closest('[data-mcal-d]'))){_MCAL.dpx.rc.clear();_MCAL.sel=_MCAL.sel===t.dataset.mcalD?'':t.dataset.mcalD;mcalPaintGrid();mcalPaintPanel();if(_MCAL.sel&&_isMobileLayout())mcalRevealPanel();return;} // 같은 날을 다시 누르면 월 요약으로 // 폰: 아래 목록이 화면에 들어오게
+    if((t=e.target.closest('[data-mcal-d]'))){_MCAL.dpx.rc.clear();_MCAL.sel=_MCAL.sel===t.dataset.mcalD?'':t.dataset.mcalD;mcalPaintGrid();mcalPaintPanel();if(_isMobileLayout()){if(_MCAL.sel)mcalRevealPanel();}else mcalScrollPC(!!_MCAL.sel);return;} // 같은 날을 다시 누르면 월 요약으로 // 폰: 아래 목록이 화면에 들어오게
     if(e.target.closest('[data-mcal-qx]')){const q=document.getElementById('mcalQ');if(q){q.value='';q.focus();}mcalSuggest('');return;} // 입력칸 ✕ = 쓴 글자 지우기
     if((t=e.target.closest('[data-mcal-add]'))){mcalAdd(t.dataset.mcalAdd);return;}
     if((t=e.target.closest('[data-mcal-rm]'))){_MCAL.filt=_MCAL.filt.filter(n=>n!==t.dataset.mcalRm);mcalPaintAll();return;}
