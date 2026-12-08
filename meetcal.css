@@ -74,14 +74,20 @@
   .mcal-vsg button.on{background:var(--card);color:var(--label);box-shadow:0 1px 3px rgba(0,0,0,.12)}
   .mcal-vl .mcal-cal{display:none}
   .mcal-vl .mcal-list{display:block}
-  .mcal-li{display:flex;justify-content:space-between;gap:10px;width:100%;text-align:left;border:0;border-top:1px solid var(--sep);background:none;color:inherit;font:inherit;padding:12px 4px;cursor:pointer}
+  .mcal-li{display:block;width:100%;text-align:left;border-top:1px solid var(--sep);color:inherit;padding:12px 4px;cursor:pointer}
   .mcal-li:first-child{border-top:0}
   .mcal-li.sel{background:var(--blue-bg)}
-  .mcal-li-a{min-width:0;display:flex;flex-direction:column}
-  .mcal-li-d{font-size:12px;color:var(--label3)}
-  .mcal-li-n{font-size:14px;margin-top:2px;line-height:1.45}
-  .mcal-li-n span{white-space:nowrap}
-  .mcal-li-t{font-weight:800;font-size:14.5px;white-space:nowrap}
+  .mcal-li-d{display:block;font-size:12px;color:var(--label3)}
+  .mcal-li-r{display:flex;align-items:baseline;gap:10px;margin-top:2px}
+  .mcal-li-n{flex:1;min-width:0;font-size:14px;line-height:1.45;white-space:nowrap;overflow:hidden}
+  .mcal-li-t{flex:none;font-weight:800;font-size:14.5px;white-space:nowrap}
+  .mcal-ln{border:0;background:none;font:inherit;color:var(--blue);padding:0 0 0 2px;cursor:pointer;display:inline-flex;align-items:baseline;gap:3px;white-space:nowrap}
+  .mcal-ln b{font-weight:500}
+  .mcal-ln em{font-style:normal;display:inline-grid;place-items:center;transition:transform .15s}
+  .mcal-ln.open em{transform:rotate(180deg)}
+  .mcal-li-fb{margin:8px 0 2px;padding:8px 12px;background:var(--fill);border-radius:var(--rm);font-size:13.5px;line-height:1.6}
+  .mcal-li-fb span{display:inline-block;white-space:nowrap}
+  .mcal-li-full:empty{display:none}
 }
 
 /* 헤더 오른쪽 2줄 표: 첫 줄은 제목 줄(만남), 둘째 줄은 부제 줄과 같은 높이 — 라벨·금액 모두 오른쪽 정렬, 금액 열은 억 단위까지 폭 고정 */
