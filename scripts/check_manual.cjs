@@ -1,0 +1,156 @@
+#!/usr/bin/env node
+// 메뉴얼(첨부, manual.js) 검사 — 1280·390
+// 영수증 상세 '메뉴얼' 칸(없을 때 안내·파일/링크/메모 추가·보기·고치기·삭제 확인)·목록 배지·검색(제목·'메뉴얼')·
+// '메뉴얼' 필터 칩·가짜 Dropbox로 올리기('메뉴얼/<날짜 가게>/제목.pdf', 같은 이름은 (2), 덮어쓰기·삭제 없음)·
+// 다른 기기에서 본문 내려받기·삭제 = 정리 보관함 이동·복사본은 메뉴얼을 가져가지 않음·DB v2 → v3 업그레이드·콘솔 오류.
+const {chromium}=require('playwright');
+const http=require('http'),fs=require('fs'),path=require('path');
+const root=path.resolve(__dirname,'..'),port=4184;
+const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml','.png':'image/png','.webmanifest':'application/manifest+json'};
+const server=http.createServer((req,res)=>{const pn=decodeURIComponent(new URL(req.url,'http://x').pathname);const file=path.resolve(root,pn==='/'?'index.html':'.'+pn);
+  if(!file.startsWith(root+path.sep)){res.writeHead(403).end();return;}
+  fs.readFile(file,(e,d)=>{if(e){res.writeHead(404).end();return;}res.writeHead(200,{'Content-Type':types[path.extname(file)]||'application/octet-stream','Cache-Control':'no-store'}).end(d);});});
+let fails=[];
+const ok=(name,cond,extra)=>{if(!cond)fails.push(name+(extra?` (${extra})`:''));};
+
+// 가짜 Dropbox: 파일 저장·같은 경로 add 충돌·다운로드·이동 기록. 지우기(delete)는 호출되면 안 된다.
+function fakeDropbox(){
+  const files=new Map(),log={moves:[],deletes:0,uploads:[],overwrites:0};
+  const hdr=r=>JSON.parse(r.headers()['dropbox-api-arg']||'{}');
+  const route=async(route)=>{
+    const rq=route.request(),u=rq.url();
+    const json=(o,s=200)=>route.fulfill({status:s,contentType:'application/json',body:JSON.stringify(o)});
+    if(/files\/upload$/.test(u)){
+      const a=hdr(rq);
+      if(a.mode&&a.mode!=='add')log.overwrites++;
+      if(files.has(a.path))return route.fulfill({status:409,contentType:'application/json',body:JSON.stringify({error_summary:'path/conflict/file/..'})});
+      files.set(a.path,rq.postDataBuffer());log.uploads.push(a.path);return json({path_display:a.path});
+    }
+    if(/files\/download$/.test(u)){const a=hdr(rq),b=files.get(a.path);if(!b)return route.fulfill({status:409,body:'path/not_found'});return route.fulfill({status:200,contentType:'application/octet-stream',body:b});}
+    if(/files\/move_v2$/.test(u)){const j=JSON.parse(rq.postData()||'{}');const b=files.get(j.from_path);if(!b)return json({error_summary:'from_lookup/not_found/'},409);files.delete(j.from_path);files.set(j.to_path,b);log.moves.push([j.from_path,j.to_path]);return json({metadata:{}});}
+    if(/files\/(delete|permanently_delete)/.test(u)){log.deletes++;return json({});}
+    if(/create_folder_v2$/.test(u))return json({metadata:{}});
+    return json({error_summary:'not_found/'},409);   // 동기화 쪽 호출은 모두 '없음' — 이 검사는 메뉴얼만 본다
+  };
+  return {files,log,route};
+}
+
+(async()=>{
+  await new Promise((res,rej)=>{server.once('error',rej);server.listen(port,'127.0.0.1',res);});
+  const browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH||'/usr/bin/chromium',args:['--no-sandbox']});
+  try{
+    // ── DB v2 → v3 업그레이드: 옛 DB(settings·images·receipts)만 있던 기기가 열어도 영수증이 그대로고 manuals 저장소가 생긴다
+    {
+      const ctx=await browser.newContext({viewport:{width:1280,height:900},serviceWorkers:'block'});const p=await ctx.newPage();
+      await p.goto(`http://127.0.0.1:${port}/dpcard.css`,{waitUntil:'domcontentloaded'});   // 같은 출처의 빈 페이지에서 옛 DB를 만든다
+      await p.evaluate(()=>new Promise((res,rej)=>{const q=indexedDB.open('receiptdb',2);q.onupgradeneeded=()=>{const d=q.result;d.createObjectStore('receipts',{keyPath:'id'});d.createObjectStore('images',{keyPath:'id'});d.createObjectStore('settings',{keyPath:'key'});q.transaction.objectStore('receipts').put({id:'rec_old',date:'2026-05-01',store:'옛 영수증',total:1000,items:[],participants:[]});};q.onsuccess=()=>{q.result.close();res();};q.onerror=()=>rej(q.error);}));
+      await p.goto(`http://127.0.0.1:${port}/`,{waitUntil:'domcontentloaded'});
+      await p.waitForFunction(()=>typeof dbAll==='function'&&typeof mnlList==='function');await p.waitForTimeout(500);
+      const up=await p.evaluate(async()=>{const d=await openDB();return {v:d.version,stores:[...d.objectStoreNames].sort(),old:(await dbAll('receipts')).map(r=>r.store)};});
+      ok('DB 업그레이드: 버전 3·manuals 저장소 생김·옛 영수증 그대로',up.v===3&&up.stores.includes('manuals')&&up.old.includes('옛 영수증'),JSON.stringify(up));
+      await ctx.close();
+    }
+    for(const [w,h] of [[1280,1000],[390,900]]){
+      const tag=`[${w}] `,fd=fakeDropbox();
+      const ctx=await browser.newContext({viewport:{width:w,height:h},serviceWorkers:'block'});
+      await ctx.route(/dropboxapi\.com/,fd.route);
+      const p=await ctx.newPage();
+      const errs=[];p.on('pageerror',e=>errs.push(String(e)));p.on('console',m=>{if(m.type()==='error'&&!/Failed to load resource/.test(m.text()))errs.push('console:'+m.text());});
+      await p.addInitScript(()=>{localStorage.setItem('dbx_access_token','t');localStorage.setItem('dbx_expires_at',String(Date.now()+36e5));localStorage.setItem('dbx_migrated_07apps','1');});
+      await p.goto(`http://127.0.0.1:${port}/`,{waitUntil:'domcontentloaded'});
+      await p.waitForFunction(()=>typeof mnlList==='function'&&typeof dbPut==='function'&&typeof renderDetail==='function');await p.waitForTimeout(600);
+      const ym=await p.evaluate(async()=>{
+        window.confirm=()=>true;window.open=()=>({location:{},close(){}});
+        const ym=_todayYMD().slice(0,7);
+        await dbPut('receipts',{id:'rec_m1',date:ym+'-06',time:'14:20',store:'EDIFICE 옷걸이 선반',total:73900,items:[{name:'선반',quantity:1,unitPrice:73900,amount:73900}],paidBy:'조상현',participants:[],category:'쇼핑',createdAt:nowISO(),updatedAt:nowISO()});
+        await dbPut('receipts',{id:'rec_m2',date:ym+'-07',time:'10:00',store:'다른 가게',total:5000,items:[],paidBy:'조상현',participants:[],category:'기타',createdAt:nowISO(),updatedAt:nowISO()});
+        await loadAll();_sideAllMonths=true;selectReceipt('rec_m1');await renderDetail();renderSide();return ym;
+      });
+      await p.waitForTimeout(300);
+      ok(tag+'상세에 메뉴얼 칸(처음엔 안내·추가 버튼)',await p.locator('#mnlSec .mnl-empty').count()===1&&await p.locator('#mnlSec [data-mnl-add]').count()>=1);
+      // 파일 2개(같은 제목) 붙이기 → 올리기
+      const pdf=Buffer.from('%PDF-1.4 fake manual');
+      await p.evaluate(async b=>{const f=n=>new File([Uint8Array.from(atob(b),c=>c.charCodeAt(0))],n,{type:'application/pdf'});await mnlAddFiles('rec_m1',[f('조립 설명서.pdf'),f('조립 설명서.pdf')]);},pdf.toString('base64'));
+      await p.waitForTimeout(200);
+      ok(tag+'파일 2개가 목록에 PDF 줄로 나옴',await p.locator('#mnlSec .mnl-row .mnl-ic.pdf').count()===2);
+      ok(tag+'Dropbox에 올리기 전에는 상세에 올리는 중 표시',/올리는 중/.test(await p.locator('#mnlSec').innerText()));
+      const up=await p.evaluate(()=>mnlUploadPending());
+      await p.waitForTimeout(300);
+      const paths=[...fd.files.keys()];
+      ok(tag+'Dropbox 메뉴얼 폴더에 올라감(날짜 가게 폴더·제목.pdf·같은 이름은 (2))',up===2&&paths.some(x=>x.includes('/메뉴얼/')&&/EDIFICE 옷걸이 선반\/조립 설명서\.pdf$/.test(x))&&paths.some(x=>/조립 설명서 \(2\)\.pdf$/.test(x)),JSON.stringify(paths));
+      ok(tag+'덮어쓰기·삭제 호출 없음',fd.log.overwrites===0&&fd.log.deletes===0);
+      const meta=await p.evaluate(async()=>{const r=await dbGet('receipts','rec_m1');return (r.manuals||[]).map(a=>a.path);});
+      ok(tag+'영수증 메타에 Dropbox 경로가 적힘',meta.length===2&&meta.every(x=>x&&x.includes('/메뉴얼/')),JSON.stringify(meta));
+      ok(tag+'올린 뒤에는 올리는 중 표시가 사라짐',!/올리는 중/.test(await p.locator('#mnlSec').innerText()));
+      // 링크 추가(UI)
+      await p.click('#mnlSec .mnl-add');await p.waitForSelector('.mnl-pick');
+      ok(tag+'추가 창: 파일·링크·메모',await p.locator('.mnl-pick button').count()===3);
+      await p.click('.mnl-pick [data-k="link"]');await p.waitForSelector('.mnl-sheet form');
+      await p.fill('.mnl-sheet [name=title]','제조사 조립 영상');
+      await p.fill('.mnl-sheet [name=url]','youtube.com/watch?v=abc');
+      await p.click('.mnl-sheet [type=submit]');await p.waitForTimeout(400);
+      const lk=await p.evaluate(async()=>(await dbGet('receipts','rec_m1')).manuals.find(a=>a.kind==='link'));
+      ok(tag+'링크 저장(https:// 자동·제목)',lk&&lk.url==='https://youtube.com/watch?v=abc'&&lk.title==='제조사 조립 영상',JSON.stringify(lk));
+      await p.click('#mnlSec [data-mnl-add]');await p.waitForSelector('.mnl-pick');
+      await p.click('.mnl-pick [data-k="link"]');await p.waitForSelector('.mnl-sheet form');
+      await p.fill('.mnl-sheet [name=url]','javascript:alert(1)');await p.click('.mnl-sheet [type=submit]');await p.waitForTimeout(150);
+      ok(tag+'http·https가 아닌 주소는 막음',/올바른 주소/.test(await p.locator('.mnl-sheet .pp-error').innerText()));
+      await p.click('.mnl-sheet .mnl-cancel');await p.waitForTimeout(250);
+      // 메모 추가(UI)
+      await p.click('#mnlSec .mnl-add');await p.waitForSelector('.mnl-pick');await p.click('.mnl-pick [data-k="memo"]');await p.waitForSelector('.mnl-sheet textarea');
+      await p.fill('.mnl-sheet [name=title]','조립 메모');await p.fill('.mnl-sheet textarea','나사 4번 먼저, 벽 앵커는 석고보드용');
+      await p.click('.mnl-sheet [type=submit]');await p.waitForTimeout(400);
+      ok(tag+'상세 칸에 4줄(파일 2·링크·메모)',await p.locator('#mnlSec .mnl-row').count()===4);
+      // 목록 배지·검색·필터 칩
+      await p.evaluate(()=>{selectedId=null;_mobileListMode='list';switchTab('list');renderSide();renderDetail();});await p.waitForTimeout(200);
+      const cards=await p.evaluate(()=>[...document.querySelectorAll('#sideList .r-card')].map(c=>({s:c.querySelector('.r-card-store').textContent.trim(),b:!!c.querySelector('.mnl-badge')})));
+      ok(tag+'목록: 메뉴얼 있는 영수증에만 배지',cards.some(c=>/EDIFICE/.test(c.s)&&c.b)&&cards.some(c=>/다른 가게/.test(c.s)&&!c.b),JSON.stringify(cards));
+      await p.evaluate(()=>{searchQuery='조립';renderSide();});await p.waitForTimeout(200);
+      const sr=await p.evaluate(()=>[...document.querySelectorAll('#sideList .r-card')].map(c=>({s:c.querySelector('.r-card-store').textContent.trim(),h:(c.querySelector('.mnl-hit')||{}).textContent||''})));
+      ok(tag+'검색 ‘조립’: 가게 이름이 아니어도 메뉴얼 제목으로 찾고 ‘메뉴얼 · 제목’ 표시',sr.length===1&&/EDIFICE/.test(sr[0].s)&&/메뉴얼 · 조립/.test(sr[0].h),JSON.stringify(sr));
+      await p.evaluate(()=>{searchQuery='메뉴얼';renderSide();});await p.waitForTimeout(150);
+      ok(tag+'검색 ‘메뉴얼’: 붙여 둔 영수증 전부',await p.locator('#sideList .r-card').count()===1);
+      await p.evaluate(()=>{searchQuery='';renderSide();});await p.waitForTimeout(150);
+      const chipEl=p.locator(`.photo-filter-chip[data-photo-filter="manual"]:visible`).first();
+      ok(tag+'‘메뉴얼’ 필터 칩에 개수 1',(await chipEl.innerText()).replace(/\s/g,'')==='메뉴얼1',await chipEl.innerText());
+      await chipEl.click();await p.waitForTimeout(250);
+      ok(tag+'칩을 누르면 메뉴얼 있는 영수증만',await p.locator('#sideList .r-card').count()===1&&/EDIFICE/.test(await p.locator('#sideList .r-card').first().innerText()));
+      await chipEl.click();await p.waitForTimeout(150);
+      // 다른 기기처럼: 이 기기 본문을 지우고 열기 → Dropbox에서 내려받아 저장
+      const dl=await p.evaluate(async()=>{const r=await dbGet('receipts','rec_m1');const a=r.manuals.find(x=>x.kind==='file');await dbDel('manuals',a.id);const b=await _mnlBlob(a);const again=await dbGet('manuals',a.id);return {size:b&&b.size,type:b&&b.type,cached:!!(again&&again.blob)};});
+      ok(tag+'본문이 없으면 Dropbox에서 내려받아 이 기기에 저장',dl.size===pdf.length&&dl.type==='application/pdf'&&dl.cached,JSON.stringify(dl));
+      // 복사본은 메뉴얼을 가져가지 않는다
+      const cp=await p.evaluate(async()=>{await _duplicateReceipt(receipts.find(x=>x.id==='rec_m1'));await loadAll();const c=receipts.find(x=>x.isCopy);return c?{has:!!c.manuals}:null;});
+      ok(tag+'영수증 복사본에는 메뉴얼이 따라오지 않음',cp&&cp.has===false,JSON.stringify(cp));
+      // 상세 저장이 메뉴얼을 지우지 않는다(저장은 DB의 최신 메뉴얼을 보존)
+      await p.evaluate(()=>{selectReceipt('rec_m1');});await p.waitForTimeout(300);
+      // 실제 저장 경로: 메모 칸을 고치고 [저장]
+      await p.evaluate(async()=>{const r=await dbGet('receipts','rec_m1');r.manuals=[{id:'man_keep',kind:'memo',title:'보존',memo:'x',addedAt:nowISO()}];await dbPut('receipts',r);await loadAll();selectReceipt('rec_m1');await renderDetail();});
+      await p.waitForTimeout(300);
+      await p.evaluate(()=>{const n=document.getElementById('dNotes');n.removeAttribute('readonly');n.value='메모 수정';n.dispatchEvent(new Event('input',{bubbles:true}));});
+      await p.evaluate(async()=>{ // 화면에 떠 있는 r은 낡은 상태 — 그 사이 다른 기기가 메뉴얼을 늘린 상황
+        const r=await dbGet('receipts','rec_m1');r.manuals.push({id:'man_new',kind:'memo',title:'새로 생김',memo:'y',addedAt:nowISO()});await dbPut('receipts',r);});
+      const saveBtn=p.locator('#detailConfirmBtn:visible, #mobileSaveBtn:visible').first();
+      ok(tag+'상세 저장 버튼이 있음(저장 경로 시험)',await saveBtn.count()>0);
+      if(await saveBtn.count()){await saveBtn.click();await p.waitForTimeout(700);
+        const after=await p.evaluate(async()=>{const r=await dbGet('receipts','rec_m1');return {n:(r.manuals||[]).map(a=>a.id),notes:r.notes};});
+        ok(tag+'상세 저장 뒤에도 메뉴얼 유지(그 사이 늘어난 것 포함)',after.n.includes('man_keep')&&after.n.includes('man_new')&&after.notes==='메모 수정',JSON.stringify(after));
+      }
+      // 삭제 = 메타 제거 + Dropbox 정리 보관함으로 이동(지우기 호출 없음)
+      await p.evaluate(async()=>{ // 파일 줄이 있는 상태로 되돌림
+        const r=await dbGet('receipts','rec_m1');const f=await dbAll('manuals');r.manuals=[{id:'man_f1',kind:'file',title:'삭제 시험',fileName:'a.pdf',mime:'application/pdf',size:3,path:'/07_Apps/영수증(RECEIPT-DB)/메뉴얼/시험/삭제 시험.pdf',addedAt:nowISO()}];await dbPut('receipts',r);await dbPut('manuals',{id:'man_f1',blob:new Blob(['abc']),mime:'application/pdf'});await loadAll();selectReceipt('rec_m1');await renderDetail();});
+      fd.files.set('/07_Apps/영수증(RECEIPT-DB)/메뉴얼/시험/삭제 시험.pdf',Buffer.from('abc'));
+      await p.waitForTimeout(250);
+      await p.click('#mnlSec .mnl-row');await p.waitForSelector('.mnl-sheet form');
+      await p.click('.mnl-sheet .mnl-del');await p.waitForSelector('.mnl-yes');
+      ok(tag+'삭제 확인 창: Dropbox 파일은 정리 보관함으로 옮긴다고 안내',/정리 보관함/.test(await p.locator('.mnl-sheet').innerText()));
+      await p.click('.mnl-yes');await p.waitForTimeout(600);
+      ok(tag+'삭제: 메타 제거·로컬 본문 제거',await p.evaluate(async()=>{const r=await dbGet('receipts','rec_m1');return !(r.manuals||[]).length&&!(await dbGet('manuals','man_f1'));}));
+      ok(tag+'삭제: Dropbox는 지우지 않고 정리 보관함으로 이동',fd.log.deletes===0&&fd.log.moves.length===1&&/정리 보관함/.test(fd.log.moves[0][1])&&!fd.files.has('/07_Apps/영수증(RECEIPT-DB)/메뉴얼/시험/삭제 시험.pdf'),JSON.stringify(fd.log.moves));
+      ok(tag+'콘솔 오류 없음',errs.length===0,errs.join(' | '));
+      await ctx.close();
+    }
+  }finally{await browser.close();server.close();}
+  if(fails.length){console.error('FAIL: 메뉴얼 검사\n- '+fails.join('\n- '));process.exit(1);}
+  console.log('OK: 메뉴얼 — 칸·파일/링크/메모 추가·Dropbox 메뉴얼 폴더(덮어쓰기·삭제 없음)·내려받기·검색·배지·필터 칩·삭제=정리 보관함·DB 업그레이드 (1280·390)');
+})();

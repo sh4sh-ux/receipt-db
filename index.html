@@ -59,7 +59,7 @@
 // 설치형 앱은 온라인에서 항상 최신 문서를 먼저 받고, 연결이 끊긴 경우에만
 // 버전별 앱 셸 캐시로 되돌아간다. 새 워커가 활성화되면 열린 옛 문서를 한 번만 자동 갱신한다.
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'||location.hostname==='127.0.0.1')){
-  const _swVersion='v6.14';
+  const _swVersion='v6.15';
   let _swRegistration=null,_swReloading=false;
   const _checkAppUpdate=async()=>{
     try{
@@ -3164,6 +3164,7 @@ body.picker-modal-open{overscroll-behavior:none;}
 </style>
 <link rel="stylesheet" href="prepaid.css">
 <link rel="stylesheet" href="advance.css">
+<link rel="stylesheet" href="manual.css">
 <link rel="stylesheet" href="meetcal.css">
 <link rel="stylesheet" href="dpcard.css">
 </head>
@@ -3270,6 +3271,10 @@ body.picker-modal-open{overscroll-behavior:none;}
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2Z"/><circle cx="12" cy="13" r="3.5"/><path d="M3.6 21.4 20.8 4.2"/></svg>
           <span>사진 없음</span><span class="photo-filter-count" data-photo-count="missing">0</span>
         </button>
+        <button class="photo-filter-chip" type="button" data-photo-filter="manual" aria-pressed="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.5 12.7 20.8a5.5 5.5 0 0 1-7.8-7.8l8.5-8.5a3.7 3.7 0 0 1 5.2 5.2l-8.5 8.5a1.8 1.8 0 0 1-2.6-2.6L15 8.6"/></svg>
+          <span>메뉴얼</span><span class="photo-filter-count" data-photo-count="manual">0</span>
+        </button>
       </div>
 
       <div class="list-toolbar" id="listToolbar">
@@ -3333,6 +3338,10 @@ body.picker-modal-open{overscroll-behavior:none;}
           <button class="photo-filter-chip" type="button" data-photo-filter="missing" aria-pressed="false">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2Z"/><circle cx="12" cy="13" r="3.5"/><path d="M3.6 21.4 20.8 4.2"/></svg>
             <span>사진 없음</span><span class="photo-filter-count" data-photo-count="missing">0</span>
+          </button>
+          <button class="photo-filter-chip" type="button" data-photo-filter="manual" aria-pressed="false">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.5 12.7 20.8a5.5 5.5 0 0 1-7.8-7.8l8.5-8.5a3.7 3.7 0 0 1 5.2 5.2l-8.5 8.5a1.8 1.8 0 0 1-2.6-2.6L15 8.6"/></svg>
+            <span>메뉴얼</span><span class="photo-filter-count" data-photo-count="manual">0</span>
           </button>
         </div>
       </div>
@@ -3897,6 +3906,7 @@ body.picker-modal-open{overscroll-behavior:none;}
 
 <script src="prepaid.js"></script>
 <script src="advance.js"></script>
+<script src="manual.js"></script>
 <script src="meetcal.js"></script>
 <script src="dpicons.js"></script>
 <script>
@@ -4885,7 +4895,7 @@ body.picker-modal-open{overscroll-behavior:none;}
 //   ⑧ 분담 칩 여백. ⑨ 참석 내역 인원/분담금 우측정렬. ⑩ 전역 tabular-nums(더치페이식 숫자·콤마 정렬).
 // v3.35 — 사람별 분담 정확도: 한턱(treat)·깍두기(splitExclude/제외) + '참석자별 분담'→'사람별 분담'(적응형
 //   부제) + 이름 클릭→인물 검색. 계산은 _receiptShare/_participantSplit 단일 진실원으로 통일.
-const APP_VERSION='v6.14';
+const APP_VERSION='v6.15';
 
 const _desktopPickerMq=window.matchMedia('(hover:hover) and (pointer:fine)');
 const THEME_STORAGE_KEY='receiptDbTheme';
@@ -4996,7 +5006,7 @@ function toast(msg,opts){
 // ════════════════════════════════════════════════════════════════
 // INDEXEDDB LAYER
 // ════════════════════════════════════════════════════════════════
-const DB_NAME='receiptdb',DB_VER=2;
+const DB_NAME='receiptdb',DB_VER=3;
 let _db=null;
 function openDB(){
   if(_db)return Promise.resolve(_db);
@@ -5009,6 +5019,8 @@ function openDB(){
       if(!db.objectStoreNames.contains('images'))db.createObjectStore('images',{keyPath:'id'});
       // v1 → v2: settings (사용자 학습 사전, UI 설정 등)
       if(!db.objectStoreNames.contains('settings'))db.createObjectStore('settings',{keyPath:'key'});
+      // v2 → v3: manuals (영수증에 붙인 설명서·PDF·이미지 본문 — manual.js)
+      if(!db.objectStoreNames.contains('manuals'))db.createObjectStore('manuals',{keyPath:'id'});
     };
     req.onsuccess=e=>{_db=e.target.result;res(_db);};
     req.onerror=e=>rej(e.target.error);
@@ -6669,6 +6681,7 @@ function getFiltered(){
     if((r.date||'').includes(q))return true;
     if((r.paidBy||'').toLowerCase().includes(q))return true;
     if((r.notes||'').toLowerCase().includes(q))return true;
+    if(typeof mnlMatch==='function'&&mnlMatch(r,q))return true;
     if((r.participants||[]).join(' ').toLowerCase().includes(q))return true;
     if((r.tags||[]).join(' ').toLowerCase().includes(q))return true;
     // 품목명 — 한영 대역 포함 검색
@@ -6822,11 +6835,13 @@ function _receiptCheckAlertHtml(r){
 function _updatePhotoFilterUi(){
   const problemCount=receipts.filter(r=>_receiptCheckReasons(r).length>0).length;
   const missingCount=receipts.filter(r=>_photoErrorKind(r)==='missing').length;
+  const manualCount=receipts.filter(r=>typeof mnlList==='function'&&mnlList(r).length>0).length;
   document.querySelectorAll('[data-photo-count="problem"]').forEach(el=>{el.textContent=problemCount;});
   document.querySelectorAll('[data-photo-count="missing"]').forEach(el=>{el.textContent=missingCount;});
+  document.querySelectorAll('[data-photo-count="manual"]').forEach(el=>{el.textContent=manualCount;});
   document.querySelectorAll('[data-photo-filter]').forEach(btn=>{
     const kind=btn.dataset.photoFilter;
-    const count=kind==='problem'?problemCount:missingCount;
+    const count=kind==='problem'?problemCount:kind==='manual'?manualCount:missingCount;
     btn.setAttribute('aria-pressed',String(_photoListFilter===kind));
     btn.disabled=count===0&&_photoListFilter!==kind;
   });
@@ -6961,11 +6976,11 @@ function _cardHtml(r, reason){
   if(r.paidBy)meta.push(escapeHtml(r.paidBy));
   if((r.participants||[]).length>0)meta.push(`${r.participants.length}명`);
   const photoStatusIcon=_receiptStatusIconHtml(r);
-  const reasonHtml=reason?`<div class="r-card-reason">${escapeHtml(reason)}</div>`:'';
+  const reasonHtml=(reason?`<div class="r-card-reason">${escapeHtml(reason)}</div>`:'')+((searchQuery&&typeof mnlHitHtml==='function')?mnlHitHtml(r,searchQuery):'');
   return `<div class="r-card${sel}${batchSel}" data-id="${escapeHtml(r.id)}" ${batchA11y} tabindex="0">
     <button class="r-card-check" type="button" tabindex="-1" aria-hidden="true">${batchNo?`<span class="r-card-no">${batchNo}</span>`:''}</button>
     <div class="r-card-info">
-      <div class="r-card-store-row">${photoStatusIcon}<div class="r-card-store">${escapeHtml(r.store||'(매장명 없음)')}${r.isCopy?' <span class="r-copy-tag">(복사본)</span>':''}</div></div>
+      <div class="r-card-store-row">${photoStatusIcon}<div class="r-card-store">${escapeHtml(r.store||'(매장명 없음)')}${r.isCopy?' <span class="r-copy-tag">(복사본)</span>':''}</div>${typeof mnlBadgeHtml==='function'?mnlBadgeHtml(r):''}</div>
       <div class="r-card-meta">${meta.join(' · ')}</div>
       ${reasonHtml}
     </div>
@@ -6996,6 +7011,7 @@ function renderSide(){
   let _base=_tp?receipts.filter(r=>{const d=r.date||'';return d>=_tp.from&&d<=_tp.to;}):(_monthCatFilter&&!searchQuery?_statsPeriodReceipts():getFiltered());
   if(_photoListFilter==='problem')_base=_base.filter(r=>_receiptCheckReasons(r).length>0);
   else if(_photoListFilter==='missing')_base=_base.filter(r=>_photoErrorKind(r)==='missing');
+  else if(_photoListFilter==='manual')_base=_base.filter(r=>typeof mnlList==='function'&&mnlList(r).length>0);
   _updatePhotoFilterUi();
   const filtered=(!searchQuery&&_monthCatFilter&&!_tp)
     ?_base.filter(r=>{
@@ -7016,6 +7032,7 @@ function renderSide(){
     else if(_tp)_scope=_tp.label;
     else if(_photoListFilter==='problem')_scope='확인 필요';
     else if(_photoListFilter==='missing')_scope='사진 없음';
+    else if(_photoListFilter==='manual')_scope='메뉴얼 있음';
     else if(_monthCatFilter)_scope=_monthCatFilter;
     else if(_sideAllMonths)_scope='전체';
     else _scope=(viewMonth===_curYm)?'이번 달':ymLabel(viewMonth);
@@ -7034,6 +7051,8 @@ function renderSide(){
       ? '확인이 필요한 영수증이 없어요'
       : _photoListFilter==='missing'
         ? '사진이 없는 영수증이 없어요'
+      : _photoListFilter==='manual'
+        ? '메뉴얼을 붙인 영수증이 없어요'
       : searchQuery
       ? `검색 결과가 없어요`
       : _tp
@@ -12432,6 +12451,7 @@ async function renderDetail(){
   // 바꾸면 잔액과 지출이 달라지므로 읽기 전용으로 두고 메모·사진만 편집한다.
   const prepaidLink=prepaidRecords.find(e=>e.type==='event'&&e.receiptId===r.id);
   if(!prepaidLink&&typeof advDecorateReceipt==='function')advDecorateReceipt(body,r);
+  if(typeof mnlDecorateReceipt==='function')mnlDecorateReceipt(body,r);
   if(prepaidLink){
     body.querySelectorAll('[data-field="store"],[data-field="date"],[data-field="time"],[data-field="category"],[data-field="paymentMethod"],#dTotalAmt,#addItemBtn,#pasteItemsBtn,.item-del,.item-name-inp,.item-num-inp').forEach(el=>el.disabled=true);
     body.querySelector('.detail-cat-trigger')?.setAttribute('disabled','');
@@ -12700,7 +12720,7 @@ async function renderDetail(){
     r.updatedAt=nowISO();
     if(r.store&&r.category) await learnCategory(r.store,r.category);
     let _oldTotal=null;
-    try{ const _dbNow=await dbGet('receipts',r.id); if(_dbNow){r.scanPath=_dbNow.scanPath||'';_oldTotal=Math.round(Number(_dbNow.total)||0);} }catch(_){}
+    try{ const _dbNow=await dbGet('receipts',r.id); if(_dbNow){r.scanPath=_dbNow.scanPath||'';if(_dbNow.manuals)r.manuals=_dbNow.manuals;else delete r.manuals;_oldTotal=Math.round(Number(_dbNow.total)||0);} }catch(_){}
     try{
       await dbPut('receipts',r);   // ★ 로컬 저장 — 이 시점에 데이터는 안전하게 보존됨(SAVED 기준)
     }catch(e){
@@ -12824,7 +12844,7 @@ async function _duplicateReceipt(r){
   if(_detailDirty&&!confirm('저장하지 않은 수정은 복사되지 않아요. 저장된 내용으로 복사할까요?'))return;
   const src=receipts.find(x=>x.id===r.id)||r,now=nowISO();
   const c=JSON.parse(JSON.stringify(src));
-  for(const k of ['imageId','imageHash','photoClaim','scanPath','srcHash','meetingId','meetingOrder','prepaidEventId','subId','subPeriod','createdAt','updatedAt'])delete c[k];
+  for(const k of ['imageId','imageHash','photoClaim','scanPath','srcHash','meetingId','meetingOrder','prepaidEventId','subId','subPeriod','manuals','createdAt','updatedAt'])delete c[k];
   // 사진 필드를 비우는 것만으로는 상세 렌더 직후 Dropbox 완료본 복구가 같은
   // 날짜·매장·금액의 원본 사진을 다시 붙일 수 있다. 복사본은 명시적으로 복구 제외한다.
   c.photoDetached=true;
@@ -13622,6 +13642,7 @@ document.getElementById('detailDeleteBtn').addEventListener('click',async()=>{
   const _advTxt=_adv?(()=>{const st=advState(_adv);return `\n\n${_adv.person} 대신 결제 기록(받은 돈 ${fmtMoney(st.received)}원 · 입금 ${st.n}번)은 지우지 않고 사람 화면 '받을 돈'에 남아요.`;})():'';
   if(!confirm(`'${r.store||'영수증'}'을(를) 삭제할까요? 사진도 함께 삭제됩니다.${_advTxt}`))return;
   if(r.imageId){await dbDel('images',r.imageId);_revokeImgUrl(r.imageId);}
+  for(const a of (typeof mnlList==='function'?mnlList(r):[]))if(a.kind==='file')await dbDel('manuals',a.id).catch(()=>{}); // 이 기기의 본문만 — Dropbox 메뉴얼 파일은 남긴다
   _dbxMarkDeleted(r.id);   // 삭제 추적 → 동기화 시 상대 기기에서도 삭제됨
   await dbDel('receipts',r.id);
   toast(`'${r.store||'영수증'}' 삭제됨`,{type:'success'});
@@ -15984,6 +16005,7 @@ async function dbxSyncNow(force=false,upload=true){
       await _autoRenameCompleted();
       const archived=await _dbxArchivePending();
       if(archived>0)toast(`사진 ${archived}장을 완료 JPG·PDF로 정리했어요`,{type:'success',duration:4000});
+      if(typeof mnlUploadPending==='function')await mnlUploadPending(); // 붙여 둔 메뉴얼 파일 → Dropbox 메뉴얼 폴더
     }
     if((upload||scanned>0)&&downloadOk!==false)await dbxSyncUpload(); // 로컬 최신본 올리기
   }finally{
