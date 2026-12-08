@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 설명서(첨부, manual.js) 검사 — 1280·390
 // 영수증 상세 '설명서' 칸(없을 때 안내·파일/링크/메모 추가·보기·고치기·삭제 확인)·목록 배지·검색(제목·'설명서')·
-// '설명서' 필터 칩·가짜 Dropbox로 올리기('설명서/<날짜 가게>/제목.pdf', 같은 이름은 (2), 덮어쓰기·삭제 없음)·
+// '설명서' 필터 칩·가짜 Dropbox로 올리기('설명서/날짜 가게 - 제목.pdf', 같은 이름은 (2), 덮어쓰기·삭제 없음)·
 // 다른 기기에서 본문 내려받기·삭제 = 정리 보관함 이동·복사본은 설명서을 가져가지 않음·DB v2 → v3 업그레이드·콘솔 오류.
 const {chromium}=require('playwright');
 const http=require('http'),fs=require('fs'),path=require('path');
@@ -78,7 +78,7 @@ function fakeDropbox(){
       const up=await p.evaluate(()=>mnlUploadPending());
       await p.waitForTimeout(300);
       const paths=[...fd.files.keys()];
-      ok(tag+'Dropbox 설명서 폴더에 올라감(날짜 가게 폴더·제목.pdf·같은 제목은 (2))',up===2&&paths.some(x=>x.includes('/설명서/')&&/EDIFICE 옷걸이 선반\/선반 설명서\.pdf$/.test(x))&&paths.some(x=>/선반 설명서 \(2\)\.pdf$/.test(x)),JSON.stringify(paths));
+      ok(tag+'Dropbox 설명서 폴더 바로 아래에 올라감(날짜 폴더 없음·‘날짜 가게 - 제목.pdf’·같은 이름은 (2))',up===2&&paths.filter(x=>x.includes('/설명서/')).length===2&&paths.filter(x=>x.includes('/설명서/')).every(x=>/\/설명서\/[^/]+$/.test(x))&&paths.some(x=>/\/설명서\/\d{4}-\d{2}-\d{2} EDIFICE 옷걸이 선반 - 선반 설명서\.pdf$/.test(x))&&paths.some(x=>/ - 선반 설명서 \(2\)\.pdf$/.test(x)),JSON.stringify(paths));
       ok(tag+'덮어쓰기·삭제 호출 없음',fd.log.overwrites===0&&fd.log.deletes===0);
       const meta=await p.evaluate(async()=>{const r=await dbGet('receipts','rec_m1');return (r.manuals||[]).map(a=>a.path);});
       ok(tag+'영수증 메타에 Dropbox 경로가 적힘',meta.length===2&&meta.every(x=>x&&x.includes('/설명서/')),JSON.stringify(meta));
@@ -119,6 +119,12 @@ function fakeDropbox(){
       await p.evaluate(()=>{searchQuery='';renderSide();});await p.waitForTimeout(150);
       const chipEl=p.locator(`.photo-filter-chip[data-photo-filter="manual"]:visible`).first();
       ok(tag+'‘설명서’ 필터 칩에 개수 1',(await chipEl.innerText()).replace(/\s/g,'')==='설명서1',await chipEl.innerText());
+      if(w>780){ // PC 왼쪽 아래: 건수가 232건처럼 길고 동기화 문구가 있어도 칩 3개가 패널 밖으로 잘리지 않는다
+        const fo=await p.evaluate(()=>{document.getElementById('footStat').textContent='232건';const sb=document.getElementById('dbxSyncBadge');sb.style.display='block';sb.textContent='● 방금 동기화';
+          const f=document.querySelector('.side-foot').getBoundingClientRect(),cs=[...document.querySelectorAll('.photo-filter-desktop .photo-filter-chip')].map(c=>c.getBoundingClientRect());
+          return {n:cs.length,over:cs.some(c=>c.right>f.right-1||c.left<f.left),one:new Set(cs.map(c=>Math.round(c.top))).size===1};});
+        ok(tag+'PC 아래 칩 3개가 한 줄로 모두 보임(잘림 없음)',fo.n===3&&!fo.over&&fo.one,JSON.stringify(fo));
+      }
       await chipEl.click();await p.waitForTimeout(250);
       ok(tag+'칩을 누르면 설명서 있는 영수증만',await p.locator('#sideList .r-card').count()===1&&/EDIFICE/.test(await p.locator('#sideList .r-card').first().innerText()));
       await chipEl.click();await p.waitForTimeout(150);

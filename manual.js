@@ -1,6 +1,6 @@
 // 설명서(조립·사용 설명서·보증서 등 첨부) — 영수증 상세 '설명서' 칸에 PDF·이미지·링크·메모를 붙인다.
 // 메타는 receipt.manuals[]({id,kind:'file'|'link'|'memo',title,url,memo,fileName,mime,size,path,addedAt}) — 영수증과 함께 동기화·백업된다.
-// 파일 본문은 IndexedDB 'manuals' 저장소 + Dropbox '설명서/<날짜 가게>/' 폴더(v6.17 전에 올린 파일은 옛 '메뉴얼/' 폴더 그대로 — 파일마다 path를 저장하므로 문제 없다)(사진 images/와 따로).
+// 파일 본문은 IndexedDB 'manuals' 저장소 + Dropbox '설명서/' 폴더 바로 아래 '날짜 가게 - 제목.확장자'(v6.19~. 그 전에 올린 파일은 옛 '메뉴얼/'·'설명서/<날짜 가게>/' 위치 그대로 — 파일마다 path를 저장하므로 문제 없다)(사진 images/와 따로).
 // ⚠️ Dropbox 규칙: 올릴 때 mode:'add'·autorename:false(덮어쓰기·사본 금지), 지울 때는 _dbxTrash(정리 보관함)만. 영수증을 지워도 Dropbox 파일은 남긴다.
 const _MNL_MAX=30*1024*1024;
 function mnlList(r){return Array.isArray(r&&r.manuals)?r.manuals:[];}
@@ -92,21 +92,25 @@ async function mnlOpenFile(a){
   setTimeout(()=>URL.revokeObjectURL(url),120000);
 }
 
-// ── 올리기(Dropbox '설명서/<날짜 가게>/제목.확장자')
+// ── 올리기(Dropbox '설명서/날짜 가게 - 제목.확장자')
 let _mnlUploading=false;
 async function _mnlUploadOne(r,a,blob){
   await _dbxResolveRoot();
-  const dir=_DBX_DATA_DIR+'/설명서/'+(_mnlSafe(`${r.date||''} ${r.store||'영수증'}`)||'영수증');
+  // 날짜 폴더 없이 '설명서/' 바로 아래에 둔다(폴더만 열면 설명서가 다 보이게). 어느 영수증 것인지 이름만 봐도 알도록
+  // '날짜 가게 - 제목.확장자'(같은 이름이 있으면 (2)… — 덮어쓰기·사본 금지).
+  const dir=_DBX_DATA_DIR+'/설명서';
   await _dbxEnsureFolder(dir);
   const token=await _dbxToken();
-  const ext=_mnlExt(a.fileName)||(_mnlIsPdf(a)?'pdf':'jpg'),base=_mnlSafe(a.title)||'설명서';
+  const ext=_mnlExt(a.fileName)||(_mnlIsPdf(a)?'pdf':'jpg');
+  const head=[_mnlSafe(r.date),_mnlSafe(r.store).slice(0,28)].filter(Boolean).join(' '),title=_mnlSafe(a.title)||'설명서';
+  const base=(head?head+' - ':'')+title;
   for(let i=1;i<=9;i++){
-    const path=`${dir}/${base}${i>1?` (${i})`:''}.${ext}`;
+    const path=`${dir}/${base.slice(0,110)}${i>1?` (${i})`:''}.${ext}`;
     const resp=await fetch('https://content.dropboxapi.com/2/files/upload',{method:'POST',
       headers:{'Authorization':'Bearer '+token,'Content-Type':'application/octet-stream','Dropbox-API-Arg':_dbxApiArg({path,mode:'add',autorename:false,mute:true})},body:blob});
     if(resp.ok)return path;
     const t=await resp.text();
-    if(!t.includes('conflict')){console.warn('mnl upload',t);return '';}   // 같은 이름이 이미 있으면 (2)… 로 — 덮어쓰지 않는다
+    if(!t.includes('conflict')){console.warn('mnl upload',t);return '';}   // 같은 이름이 이미 있으면 (2)… 로 — 덮어쓰기 금지
   }
   return '';
 }
