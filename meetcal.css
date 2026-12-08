@@ -23,13 +23,13 @@
 .mcal-c.pc{min-height:88px;align-items:stretch;border-left:1px solid var(--sep);padding:5px 6px 5px 5px}
 .mcal-c.pc:nth-child(7n+1){border-left:0;padding-left:6px}
 .mcal-c.sel{background:var(--blue-bg)}
-.mcal-n{font-size:13px;font-weight:600}
+.mcal-n{font-size:13px;font-weight:400}
 .mcal-c.sun .mcal-n{color:var(--red)}.mcal-c.sat .mcal-n{color:var(--blue)}
 .mcal-c.pc .mcal-n{align-self:flex-start;font-size:12.5px}
-.mcal-c.today .mcal-n{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:12px;background:var(--red);color:#fff}
+.mcal-c.today .mcal-n{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:12px;background:var(--red);color:#fff;font-weight:500}
 .mcal-dots{display:flex;gap:3px;flex-wrap:wrap;justify-content:center;max-width:44px}
 .mcal-dot{width:6px;height:6px;border-radius:3px;background:var(--blue)}
-.mcal-ev{font-size:11px;font-weight:600;line-height:1.35;padding:1px 5px;border-radius:4px;background:var(--blue-bg);color:var(--blue-txt);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left}
+.mcal-ev{font-size:11px;font-weight:500;line-height:1.35;padding:1px 5px;border-radius:4px;background:var(--blue-bg);color:var(--blue-txt);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left}
 .mcal-more{font-size:11px;color:var(--label3);padding-left:5px;text-align:left}
 @media(min-width:781px){.mcal-dow span{text-align:left;padding-left:6px}} /* PC: 요일 글자를 날짜 숫자와 같은 왼쪽 선에 */
 /* 아래 패널 */

@@ -78,6 +78,8 @@ const ok=(name,cond,extra)=>{if(!cond)fails.push(name+(extra?` (${extra})`:''));
         const a=_mtgPeopleUnion([mk('a','17:01',['이정환','김영석','조상현','이종현']),mk('b','18:14',['이정환','박정호','김영석','조상현','이종현']),mk('c','19:00',['김영석','지유정'])]);
         return a.join(',');});
       ok(tag+'참석자 순서: 가장 많은 영수증의 입력 순서를 따르고 없는 사람은 바로 앞 사람 뒤에',ord==='이정환,박정호,김영석,지유정,조상현,이종현',ord);
+      const wt=await p.evaluate(()=>({n:getComputedStyle(document.querySelector('#mcalGrid .mcal-c:not(.out):not(.today) .mcal-n')).fontWeight,e:getComputedStyle(document.querySelector('#mcalGrid .mcal-ev')).fontWeight}));
+      ok(tag+'달력 글자 굵기: 일자 400·이름 칩 500',wt.n==='400'&&wt.e==='500',JSON.stringify(wt));
       ok(tag+'참석자 이름 시작 = 가게 이름 시작(같은 세로선)',alg[0]===alg[1],JSON.stringify(alg));
       ok(tag+'4일 참석자(나 포함, 영수증에 적은 순서)',panel.pn==='조상현 · 이영환',panel.pn);
       ok(tag+'4일 합계 = 1,003,000원',panel.tot==='1,003,000원',panel.tot);
