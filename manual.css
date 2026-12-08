@@ -39,8 +39,9 @@
 .mnl-sheet .ppx-rs-form label{flex-direction:column;align-items:stretch;gap:6px;padding:10px 0}
 .mnl-sheet .ppx-rs-form input{width:100%;text-align:left;font:inherit;font-size:14.5px;font-weight:500;border:1px solid var(--divider);border-radius:10px;padding:10px 12px;background:var(--card);color:var(--label)}
 .mnl-sheet .ppx-rs-form input{max-width:none;height:auto;font-size:16px}
-/* 왼쪽 목록 아래 칩이 3개가 돼도 한 줄에 들어가게(PC) */
-.side-foot{gap:14px}
+/* 왼쪽 목록 아래: 건수·동기화 줄 위, 칩 3개는 그 아래 전체 폭 한 줄(PC) — 건수가 232건처럼 길어져도 칩이 잘리지 않게 */
+.side-foot{flex-direction:column;align-items:stretch;justify-content:center;gap:7px;padding-top:9px;padding-bottom:9px}
+.side-foot>div:first-child{display:flex;align-items:baseline;gap:10px;min-width:0}
 .side-foot .foot-stat{white-space:nowrap}
-.side-foot .photo-filter-desktop{gap:5px}
-.side-foot .photo-filter-desktop .photo-filter-chip{padding:0 8px;gap:4px}
+.side-foot .photo-filter-desktop{gap:5px;justify-content:flex-start;flex-wrap:wrap}
+.side-foot .photo-filter-desktop .photo-filter-chip{padding:0 9px;gap:4px}
