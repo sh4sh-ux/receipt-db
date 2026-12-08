@@ -25,7 +25,7 @@
 - `icons/` — PWA 아이콘(`icon-192/512.png`, `apple-touch-icon.png`) + 카테고리 `icons/categories/*.svg` 16종
 - `scripts/check_app.py` — 릴리스 검사(버전·README·`CACHE_NAME` 일치, 오프라인 파일·아이콘, **Dropbox 삭제·덮어쓰기 금지 규칙**). **push 전에 실행**
 - `scripts/check_*.cjs` — Playwright·Node 검사(배포 버튼은 `check_app.py`만 돌리므로 **push 전에 직접 돌릴 것**). 크롬 경로는 `CHROMIUM_PATH` 또는 `/usr/bin/chromium`, `NODE_PATH`에 playwright 위치. 서비스워커가 열린 화면을 새로고침하면 검사 상태가 사라지므로 새 검사는 `serviceWorkers:'block'`으로 컨텍스트를 만든다(`check_service_worker_update`만 허용).
-  `check_prepaid`(선불권 계산) · `check_duplicate_photo`(복사본 사진) · `check_detail_item_reorder`(품목 순서) · `check_detail_draft_total`(상세 합계) · `check_period_layout`(월 탐색·범례) · `check_date_picker`(날짜·시간 선택기 — 마지막 단계가 옆 폴더의 더치페이 앱 `../dutch-pay`를 필요로 함) · `check_service_worker_update`(자동 갱신·입력 중 보류) · `check_today_date`(한국 시간 새벽 오늘 날짜) · `check_person_summary`(사람 탭 요약 — 월 이동·범위 칩·카드/표 펼침·기존 창 연결) · `check_manual`(설명서 — 가짜 Dropbox·DB 업그레이드·검색·칩) · `check_meeting_calendar`(만남 달력 — 칩 진입·만난 날·날짜 목록·이름 접힘/펼침·사람 거르기·사람 탭 횟수 일치)
+  `check_prepaid`(선불권 계산) · `check_duplicate_photo`(복사본 사진) · `check_detail_item_reorder`(품목 순서) · `check_detail_draft_total`(상세 합계) · `check_period_layout`(월 탐색·범례) · `check_date_picker`(날짜·시간 선택기 — 마지막 단계가 옆 폴더의 더치페이 앱 `../dutch-pay`를 필요로 함) · `check_service_worker_update`(자동 갱신·입력 중 보류) · `check_today_date`(한국 시간 새벽 오늘 날짜) · `check_person_summary`(사람 탭 요약 — 월 이동·범위 칩·카드/표 펼침·기존 창 연결) · `check_search_spec`(검색 규격별 단가·띄어쓰기 검색) · `check_manual`(설명서 — 가짜 Dropbox·DB 업그레이드·검색·칩) · `check_meeting_calendar`(만남 달력 — 칩 진입·만난 날·날짜 목록·이름 접힘/펼침·사람 거르기·사람 탭 횟수 일치)
 - `scripts/receipt_png_to_receipt_db.py` — PNG/JPG 영수증 스크린샷 자동 등록 (맥에서 실행)
 - `scripts/extract_category_svgs.py` — 이전 Illustrator SVG 정리 도구. 확인 적용된 숙박 자산은 덮어쓰지 않도록 제외
 - `.github/workflows/deploy.yml` — **'영수증 배포' 버튼**(workflow_dispatch). 사용자가 GitHub → Actions → 영수증 배포 → Run workflow로 직접 배포한다(검사 후 작업 브랜치를 main에 fast-forward). 일회성 패치 3개는 삭제(v4.57 이후)
@@ -363,6 +363,10 @@ P오플레 클래식 플레인 1+1 680.0g | 1 | 3,980 | 3,980
 - 원본 영수증을 지워도 대신 결제 기록은 **지우지 않는다**(돈 기록 — '원본 영수증 없음'으로 남고 삭제 확인에 알린다, v4.37). 상세에서 총액을 고치면 받을 금액이 원래 총액과 같았을 때만 따라간다(`advFollowTotal`), 따로 정한 금액이 총액보다 크면 대신 결제 칸에 알림.
 - **입금은 수입이 아니다** — 영수증·통계에 넣지 않는다. 원본 영수증은 통계에서 **내 부담 = 총액 − 받을 금액, 상대 부담 = 받을 금액**(`_splitShareMap`·`_myShareOf`가 `advForReceipt`를 먼저 본다 — 참석자·한턱보다 우선). 총지출엔 그대로. 영수증 참석자는 바꾸지 않는다(만남·결제 밸런스에 섞이지 않게).
 
+## 검색 요약 — 규격별 단가·띄어쓰기 (v6.18 · 사용자 설계)
+- 품목 검색 요약(`renderSearchSummaryHtml`·`_searchStripData`)은 **규격·상품이 섞이면 평균을 내지 않는다**: `_specGroups`가 같은 상품(규격 표기를 뺀 이름, 공백·기호 무시) × 같은 규격(500g=0.5kg)으로 묶어 `구매 N회·할인 반영 평균 단가`를 보이고, 무게는 **1kg당**·용량은 **1L당**만 환산(100g당 없음). `_itemSpec`은 무게·용량 표기가 정확히 하나이고 1+1·×N·N입·N팩·세트·묶음 표시가 없을 때만 읽고, 아니면 `묶음·수량 불확실`(환산 안 함). 표시 계산뿐 저장하지 않는다.
+- 검색은 비교할 때만 공백을 뺀다(`_sqz`, 매장명·품목명): 저장된 이름·한글 조합 입력 동작은 건드리지 말 것. 검사 `check_search_spec.cjs`.
+
 ## 설명서 — 영수증에 설명서·보증서 붙이기 (v6.15 · 사용자 설계, 이름은 v6.17에 ‘메뉴얼’ → ‘설명서’)
 - 영수증 상세 `설명서` 칸(메모 위, `mnlDecorateReceipt`)에 **파일(PDF·이미지, 30MB↓)·링크(http/https만)·메모**를 붙인다. 메타 = `receipt.manuals[{id,kind:'file'|'link'|'memo',title,url,memo,fileName,mime,size,path,addedAt}]` → 영수증과 함께 동기화·JSON 백업. **파일 본문은 sync JSON·백업에 넣지 않는다**: IndexedDB `manuals`(DB_VER 3) + Dropbox `/07_Apps/영수증(RECEIPT-DB)/설명서/<날짜 가게>/제목.확장자`(v6.17 전에 올린 파일은 옛 `메뉴얼/` 폴더 그대로 — 파일마다 `path`를 저장하므로 읽기·삭제에 문제 없다. ‘메뉴얼’은 표준 표기도 아니다(매뉴얼))(`mnlUploadPending`, 동기화 끝에서도 돈다). 다른 기기는 열 때 `_mnlBlob`이 `path`로 내려받아 저장.
 - ⚠️ Dropbox 규칙: 올릴 땐 `mode:'add'`·`autorename:false`(같은 이름이면 `(2)`…, 덮어쓰기·사본 금지), 지울 땐 `_dbxTrash`뿐. 영수증을 지워도 Dropbox 설명서 파일은 두고 로컬 본문만 지운다. 제목을 고쳐도 Dropbox 파일 이름은 처음 그대로.
@@ -528,7 +532,7 @@ v2.32까지는 감시 폴더를 아예 분리해 두었지만(맥=`01_Personal/�
 - 문장 속 이름 뒤 조사(이/가·과/와)는 **`_psnJosa(이름,'이','가')`로 붙인다**(받침 기준) — '이'로 고정하지 말 것(v4.40, '어머니이 …').
 
 ## 현재 상태 (2026-10-29 기준)
-- **버전 `v6.13`**. GitHub `sh4sh-ux/receipt-db`(GitHub Pages 배포). v4.64~는 Claude Code 웹 세션, v4.85~v5.28(PR #120~#163)은 Codex가 작업했다 — 두 곳에서 번갈아 작업하므로 **시작할 때 `git fetch` 후 `origin/main`을 기준으로** 브랜치를 맞출 것(브랜치가 낡아 있었다).
+- **버전 `v6.18`**. GitHub `sh4sh-ux/receipt-db`(GitHub Pages 배포). v4.64~는 Claude Code 웹 세션, v4.85~v5.28(PR #120~#163)은 Codex가 작업했다 — 두 곳에서 번갈아 작업하므로 **시작할 때 `git fetch` 후 `origin/main`을 기준으로** 브랜치를 맞출 것(브랜치가 낡아 있었다).
 - 데이터: 실데이터 백업 기준(2026-09-27 점검) 영수증 151건(2025-03 ~ 2026-09), 사진 142장, 선불권 사용. 3,000건 가상 데이터에서도 목록 0.01초·검색 0.1초·사람 화면 0.4초(데스크탑).
 
 ### 작업 흐름 (Claude Code 웹 세션)
