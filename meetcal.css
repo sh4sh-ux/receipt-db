@@ -48,8 +48,11 @@
 .mcal-tg.open em{transform:rotate(180deg)}
 .mcal-pr .dpx-rc-total{font-size:13px;font-weight:600;color:var(--blue);align-self:baseline} /* 아래 줄 금액과 같은 크기, 색만 파랑 */
 .mcal-full{font-size:13px;line-height:1.6;margin:8px 0 2px;padding:8px 12px;background:var(--fill);border-radius:var(--rm)}
-.mcal-full span{display:inline-block;white-space:nowrap;margin-right:6px}
-.mcal-full span:not(:last-child)::after{content:' ·';color:var(--label3)}
+.mcal-full span{display:inline-block;white-space:nowrap;margin-right:5px}
+.mcal-full span:not(:last-child)::after{content:'·';color:var(--label3);margin-left:5px} /* 점 왼쪽·오른쪽 여백 같게 */
+.mcal-sep{font-style:normal;color:var(--label3);margin:0 5px}
+.mcal-nm span{white-space:nowrap}
+.mcal-nm.wrap{white-space:normal;overflow:visible;line-height:1.6}
 .mcal-dc .dpx-rc-item-row{cursor:pointer}
 /* 누르는 기기(폰)에선 :hover가 손가락을 뗀 뒤에도 남아 칸이 회색으로 굳는다 → 마우스가 있는 기기에서만 */
 @media(hover:hover){.mcal-sg:hover,.mcal-c:not(.out):hover,.mcal-dc .dpx-rc-item-row:hover{background:var(--fill)}}
@@ -106,3 +109,17 @@
 }
 /* 폰 목록: 누른 줄 바로 아래로 펼쳐지는 날짜 카드 */
 .mcal-list .mcal-panel{margin:4px 0 10px}
+
+/* 폰: 합계는 날짜 줄 오른쪽으로 올려 참석자 줄이 카드 폭을 다 쓰게(7명까지 한 줄) */
+@media(max-width:780px){
+  .mcal-dh{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;column-gap:10px}
+  .mcal-pr{display:contents}
+  .mcal-dh .dpx-rc-date{grid-column:1;grid-row:1;margin-bottom:6px}
+  .mcal-pr .dpx-rc-total{grid-column:2;grid-row:1;margin-bottom:6px}
+  .mcal-pn{grid-column:1 / -1;grid-row:2}
+  .mcal-sep{margin:0 3px}
+  .mcal-full{padding:8px 6px}
+  .mcal-full span{margin-right:2px}
+  .mcal-full span:not(:last-child)::after{margin-left:2px}
+  .mcal-fullbox{grid-column:1 / -1;grid-row:3}
+}
