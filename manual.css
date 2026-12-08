@@ -1,0 +1,46 @@
+/* 메뉴얼(첨부) — 클래스는 mnl- 접두어. 색은 토큰만 */
+.mnl-sec{margin-top:4px}
+.mnl-hd{display:flex;justify-content:space-between;align-items:center}
+.mnl-hd .field-lbl{margin:0}
+.mnl-add{border:1px solid var(--sep2,var(--divider));background:var(--card);color:var(--blue);border-radius:6px;padding:4px 10px;font:inherit;font-size:11.5px;font-weight:600;cursor:pointer}
+.mnl-list{margin-top:8px;border:1px solid var(--divider);border-radius:12px;overflow:hidden;background:var(--card)}
+.mnl-row{display:flex;align-items:center;gap:11px;padding:11px 12px;border-bottom:1px solid var(--divider);cursor:pointer}
+.mnl-row:last-child{border-bottom:0}
+@media(hover:hover){.mnl-row:hover{background:var(--fill)}}
+.mnl-ic{width:34px;height:34px;border-radius:9px;display:grid;place-items:center;flex:none;align-self:center;font-size:10px;font-weight:700;white-space:nowrap;line-height:1}
+.mnl-ic.pdf{background:color-mix(in srgb,var(--red) 12%,transparent);color:var(--red)}
+.mnl-ic.img{background:color-mix(in srgb,var(--green) 14%,transparent);color:var(--green)}
+.mnl-ic.lnk{background:color-mix(in srgb,var(--blue) 12%,transparent);color:var(--blue)}
+.mnl-ic.mm{background:color-mix(in srgb,var(--amber) 16%,transparent);color:var(--label2)}
+.mnl-rt{flex:1;min-width:0}
+.mnl-rt b{display:block;font-size:13.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mnl-rt span{display:block;font-size:11.5px;color:var(--label3);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mnl-chev{color:var(--label3);font-size:15px}
+.mnl-empty{margin-top:8px;border:1.5px dashed var(--divider);border-radius:12px;padding:16px 14px;text-align:center;color:var(--label3);font-size:12.5px;line-height:1.6}
+.mnl-empty button{display:block;margin:10px auto 0;border:0;background:var(--blue);color:#fff;border-radius:9px;padding:8px 14px;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+/* 목록 배지·검색 안내 */
+.mnl-badge{display:inline-flex;align-items:center;gap:2px;margin-left:6px;color:var(--label3);font-size:11px;font-weight:600;vertical-align:middle}
+.mnl-badge svg{width:13px;height:13px}
+.mnl-hit{margin-top:3px;font-size:12px;color:var(--blue);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* 창 */
+.mnl-pick{display:grid;grid-template-columns:1fr;gap:8px;margin-top:14px}
+.mnl-pick button{display:grid;grid-template-columns:34px 1fr;column-gap:12px;align-items:center;text-align:left;border:1px solid var(--divider);background:var(--card);border-radius:12px;padding:12px;font:inherit;color:var(--label);cursor:pointer}
+.mnl-pick button .mnl-ic{grid-row:1/3}
+.mnl-pick button b{font-size:14px;font-weight:600}
+.mnl-pick button span{font-size:12px;color:var(--label3)}
+.mnl-prev{margin-top:12px;border:1px solid var(--divider);border-radius:12px;background:var(--fill);min-height:84px;display:grid;place-items:center;color:var(--label3);font-size:12.5px;overflow:hidden}
+.mnl-prev.has{padding:0;background:transparent}
+.mnl-prev img{display:block;max-width:100%;max-height:260px;object-fit:contain}
+.mnl-open{margin-top:12px}
+.mnl-open .ppx-btn{width:100%}
+.mnl-sheet textarea{width:100%;border:1px solid var(--divider);border-radius:10px;padding:10px 12px;font:inherit;font-size:14px;line-height:1.55;background:var(--card);color:var(--label);resize:none}
+.mnl-hd .field-lbl-hint{margin-left:6px}
+/* 창 입력칸: 라벨은 위, 입력칸은 가득(금액 폼의 오른쪽 정렬 글꼴을 쓰지 않는다) */
+.mnl-sheet .ppx-rs-form label{flex-direction:column;align-items:stretch;gap:6px;padding:10px 0}
+.mnl-sheet .ppx-rs-form input{width:100%;text-align:left;font:inherit;font-size:14.5px;font-weight:500;border:1px solid var(--divider);border-radius:10px;padding:10px 12px;background:var(--card);color:var(--label)}
+.mnl-sheet .ppx-rs-form input{max-width:none;height:auto;font-size:16px}
+/* 왼쪽 목록 아래 칩이 3개가 돼도 한 줄에 들어가게(PC) */
+.side-foot{gap:14px}
+.side-foot .foot-stat{white-space:nowrap}
+.side-foot .photo-filter-desktop{gap:5px}
+.side-foot .photo-filter-desktop .photo-filter-chip{padding:0 8px;gap:4px}
