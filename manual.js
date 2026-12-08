@@ -1,6 +1,6 @@
-// 메뉴얼(설명서·보증서 등 첨부) — 영수증 상세 '메뉴얼' 칸에 PDF·이미지·링크·메모를 붙인다.
+// 설명서(조립·사용 설명서·보증서 등 첨부) — 영수증 상세 '설명서' 칸에 PDF·이미지·링크·메모를 붙인다.
 // 메타는 receipt.manuals[]({id,kind:'file'|'link'|'memo',title,url,memo,fileName,mime,size,path,addedAt}) — 영수증과 함께 동기화·백업된다.
-// 파일 본문은 IndexedDB 'manuals' 저장소 + Dropbox '메뉴얼/<날짜 가게>/' 폴더(사진 images/와 따로).
+// 파일 본문은 IndexedDB 'manuals' 저장소 + Dropbox '설명서/<날짜 가게>/' 폴더(v6.17 전에 올린 파일은 옛 '메뉴얼/' 폴더 그대로 — 파일마다 path를 저장하므로 문제 없다)(사진 images/와 따로).
 // ⚠️ Dropbox 규칙: 올릴 때 mode:'add'·autorename:false(덮어쓰기·사본 금지), 지울 때는 _dbxTrash(정리 보관함)만. 영수증을 지워도 Dropbox 파일은 남긴다.
 const _MNL_MAX=30*1024*1024;
 function mnlList(r){return Array.isArray(r&&r.manuals)?r.manuals:[];}
@@ -32,12 +32,12 @@ async function _mnlMutate(rid,fn){
   return latest;
 }
 
-// ── 상세 '메뉴얼' 칸
+// ── 상세 '설명서' 칸
 function mnlSectionHtml(r){
   const esc=escapeHtml,l=mnlList(r);
   const rows=l.map(a=>{const [t,c]=_mnlTag(a);return `<div class="mnl-row" role="button" tabindex="0" data-mnl-open="${esc(a.id)}"><div class="mnl-ic ${c}">${t}</div><div class="mnl-rt"><b>${esc(a.title||'(제목 없음)')}</b><span>${esc(_mnlSub(a))}</span></div><span class="mnl-chev">›</span></div>`;}).join('');
-  return `<div class="field-g mnl-sec" id="mnlSec" data-rid="${esc(r.id)}"><div class="mnl-hd"><label class="field-lbl">메뉴얼${l.length?` <span class="field-lbl-hint">${l.length}</span>`:''}</label><button type="button" class="mnl-add" data-mnl-add>+ 추가</button></div>`
-    +(l.length?`<div class="mnl-list">${rows}</div>`:`<div class="mnl-empty">조립 설명서·보증서·사용법 링크를 이 영수증에 붙여 두세요<button type="button" data-mnl-add>+ 메뉴얼 추가</button></div>`)+`</div>`;
+  return `<div class="field-g mnl-sec" id="mnlSec" data-rid="${esc(r.id)}"><div class="mnl-hd"><label class="field-lbl">설명서${l.length?` <span class="field-lbl-hint">${l.length}</span>`:''}</label><button type="button" class="mnl-add" data-mnl-add>+ 추가</button></div>`
+    +(l.length?`<div class="mnl-list">${rows}</div>`:`<div class="mnl-empty">조립 설명서·보증서·사용법 링크를 이 영수증에 붙여 두세요<button type="button" data-mnl-add>+ 설명서 추가</button></div>`)+`</div>`;
 }
 function mnlDecorateReceipt(body,r){
   const memo=body.querySelector('#dNotes'),host=memo&&memo.closest('.field-g');
@@ -52,21 +52,21 @@ function mnlRefresh(rid){
 // ── 목록: 배지·검색
 function mnlBadgeHtml(r){
   const n=mnlList(r).length;if(!n)return '';
-  return `<span class="mnl-badge" title="메뉴얼 ${n}개"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.5 12.7 20.8a5.5 5.5 0 0 1-7.8-7.8l8.5-8.5a3.7 3.7 0 0 1 5.2 5.2l-8.5 8.5a1.8 1.8 0 0 1-2.6-2.6L15 8.6"/></svg>${n>1?n:''}</span>`;
+  return `<span class="mnl-badge" title="설명서 ${n}개"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.5 12.7 20.8a5.5 5.5 0 0 1-7.8-7.8l8.5-8.5a3.7 3.7 0 0 1 5.2 5.2l-8.5 8.5a1.8 1.8 0 0 1-2.6-2.6L15 8.6"/></svg>${n>1?n:''}</span>`;
 }
-// 검색어가 메뉴얼 제목·메모·파일 이름·주소에 맞으면 그 메뉴얼 제목을(‘메뉴얼’·‘첨부’만 치면 있는 영수증 전부), 아니면 ''
+// 검색어가 설명서 제목·메모·파일 이름·주소에 맞으면 그 설명서 제목을(‘설명서’·‘매뉴얼’·‘메뉴얼’·‘첨부’만 치면 붙인 영수증 전부), 아니면 ''
 function mnlMatch(r,q){
   q=String(q||'').toLowerCase().trim();const l=mnlList(r);
   if(!q||!l.length)return '';
-  if(q==='메뉴얼'||q==='첨부')return l[0].title||'메뉴얼';
+  if(['설명서','매뉴얼','메뉴얼','첨부'].includes(q))return l[0].title||'설명서';
   const a=l.find(a=>[a.title,a.memo,a.fileName,a.url].some(s=>String(s||'').toLowerCase().includes(q)));
-  return a?(a.title||'메뉴얼'):'';
+  return a?(a.title||'설명서'):'';
 }
-// 검색 중에는 메뉴얼이 붙은 영수증마다 ‘메뉴얼 · 제목’을 보여 준다(맞은 메뉴얼이 있으면 그 제목, 없으면 첫 번째 · 둘 이상이면 ‘외 N개’)
+// 검색 중에는 설명서가 붙은 영수증마다 ‘설명서 · 제목’을 보여 준다(맞은 설명서가 있으면 그 제목, 없으면 첫 번째 · 둘 이상이면 ‘외 N개’)
 function mnlHitHtml(r,q){
   const l=mnlList(r);if(!l.length||!String(q||'').trim())return '';
-  const t=mnlMatch(r,q)||l[0].title||'메뉴얼';
-  return `<div class="mnl-hit">메뉴얼 · ${escapeHtml(t)}${l.length>1?` 외 ${l.length-1}개`:''}</div>`;
+  const t=mnlMatch(r,q)||l[0].title||'설명서';
+  return `<div class="mnl-hit">설명서 · ${escapeHtml(t)}${l.length>1?` 외 ${l.length-1}개`:''}</div>`;
 }
 
 // ── 파일 본문
@@ -92,14 +92,14 @@ async function mnlOpenFile(a){
   setTimeout(()=>URL.revokeObjectURL(url),120000);
 }
 
-// ── 올리기(Dropbox '메뉴얼/<날짜 가게>/제목.확장자')
+// ── 올리기(Dropbox '설명서/<날짜 가게>/제목.확장자')
 let _mnlUploading=false;
 async function _mnlUploadOne(r,a,blob){
   await _dbxResolveRoot();
-  const dir=_DBX_DATA_DIR+'/메뉴얼/'+(_mnlSafe(`${r.date||''} ${r.store||'영수증'}`)||'영수증');
+  const dir=_DBX_DATA_DIR+'/설명서/'+(_mnlSafe(`${r.date||''} ${r.store||'영수증'}`)||'영수증');
   await _dbxEnsureFolder(dir);
   const token=await _dbxToken();
-  const ext=_mnlExt(a.fileName)||(_mnlIsPdf(a)?'pdf':'jpg'),base=_mnlSafe(a.title)||'메뉴얼';
+  const ext=_mnlExt(a.fileName)||(_mnlIsPdf(a)?'pdf':'jpg'),base=_mnlSafe(a.title)||'설명서';
   for(let i=1;i<=9;i++){
     const path=`${dir}/${base}${i>1?` (${i})`:''}.${ext}`;
     const resp=await fetch('https://content.dropboxapi.com/2/files/upload',{method:'POST',
@@ -139,7 +139,7 @@ function _mnlDefaultTitle(rid,f){
   const r=receipts.find(x=>x.id===rid)||{};
   const it=(r.items||[]).map(i=>String(i&&i.name||'').trim()).find(Boolean);
   const base=_mnlSafe(it||r.store||'').slice(0,30);
-  return base?base+' 설명서':(_mnlSafe(f.name.replace(/\.[^.]+$/,''))||'메뉴얼');
+  return base?base+' 설명서':(_mnlSafe(f.name.replace(/\.[^.]+$/,''))||'설명서');
 }
 async function mnlAddFiles(rid,files){
   let n=0;
@@ -153,7 +153,7 @@ async function mnlAddFiles(rid,files){
     await _mnlMutate(rid,l=>{l.push({id,kind:'file',title,fileName:f.name,mime,size:f.size,path:'',addedAt:nowISO()});});
     n++;
   }
-  if(n){mnlRefresh(rid);toast(`메뉴얼 ${n}개를 붙였어요`,{type:'success'});mnlKick();}
+  if(n){mnlRefresh(rid);toast(`설명서 ${n}개를 붙였어요`,{type:'success'});mnlKick();}
 }
 function _mnlPickFiles(rid){
   const inp=document.createElement('input');inp.type='file';inp.multiple=true;inp.accept='application/pdf,image/*';inp.style.display='none';
@@ -163,7 +163,7 @@ function _mnlPickFiles(rid){
 function mnlAddMenu(rid){
   if(typeof _mtgSheetOpen!=='function')return;
   const {card,close}=_mtgSheetOpen();card.classList.add('ppx-rs','mnl-sheet');
-  card.innerHTML=`<div class="mtg-sheet-hd"><div class="mtg-sheet-title">메뉴얼 추가</div><button class="mtg-sheet-x" type="button" aria-label="닫기">×</button></div>`
+  card.innerHTML=`<div class="mtg-sheet-hd"><div class="mtg-sheet-title">설명서 추가</div><button class="mtg-sheet-x" type="button" aria-label="닫기">×</button></div>`
     +`<div class="mnl-pick"><button type="button" data-k="file"><div class="mnl-ic pdf">PDF</div><b>파일</b><span>PDF·이미지를 고르거나 찍어요</span></button>`
     +`<button type="button" data-k="link"><div class="mnl-ic lnk">URL</div><b>링크</b><span>제조사 페이지·영상 주소</span></button>`
     +`<button type="button" data-k="memo"><div class="mnl-ic mm">메모</div><b>메모</b><span>조립 순서·주의할 점</span></button></div>`;
@@ -183,7 +183,7 @@ function mnlSheet(rid,{attId=null,kind=''}={}){
   if(attId&&!a0)return;
   const k=a0?a0.kind:kind,esc=escapeHtml;
   const {card,close}=_mtgSheetOpen();card.classList.add('ppx-rs','mnl-sheet');
-  const title=a0?'메뉴얼':(k==='link'?'링크 추가':'메모 추가');
+  const title=a0?'설명서':(k==='link'?'링크 추가':'메모 추가');
   let prev='';
   if(a0&&k==='file')prev=`<div class="mnl-prev" id="mnlPrev">${_mnlIsPdf(a0)?'PDF 파일':'이미지'} · ${_mnlSize(a0.size)}</div>`;
   const paint=()=>{
@@ -207,7 +207,7 @@ function mnlSheet(rid,{attId=null,kind=''}={}){
         let url='';
         if(k==='link'){url=_mnlUrl(f.url.value);if(!url)throw new Error('올바른 주소를 입력해 주세요. (http·https)');}
         if(k==='memo'&&!memo&&!t)throw new Error('제목이나 내용을 입력해 주세요.');
-        const title2=t||(k==='link'?_mnlHost(url):k==='memo'?memo.slice(0,20):(a0&&a0.title)||'메뉴얼');
+        const title2=t||(k==='link'?_mnlHost(url):k==='memo'?memo.slice(0,20):(a0&&a0.title)||'설명서');
         if(a0){
           // Dropbox 파일 이름은 처음 올린 그대로 둔다(제목만 바꿔도 옮기기·덮어쓰기 위험이 없게)
           await _mnlMutate(rid,l=>{const x=l.find(y=>y.id===a0.id);if(x){x.title=title2;x.memo=memo;if(k==='link')x.url=url;}});
@@ -219,7 +219,7 @@ function mnlSheet(rid,{attId=null,kind=''}={}){
     });
   };
   const confirmDel=()=>{
-    card.innerHTML=`<div class="mtg-sheet-hd"><div class="mtg-sheet-title">메뉴얼 삭제</div><button class="mtg-sheet-x" type="button" aria-label="닫기">×</button></div>`
+    card.innerHTML=`<div class="mtg-sheet-hd"><div class="mtg-sheet-title">설명서 삭제</div><button class="mtg-sheet-x" type="button" aria-label="닫기">×</button></div>`
       +`<div class="ppx-rs-warn">‘${esc(a0.title)}’을(를) 이 영수증에서 뺄까요?</div>`
       +(a0.path?`<p class="ppx-rs-note">Dropbox 파일은 지우지 않고 <b>정리 보관함</b>으로 옮겨 둬요.</p>`:'')
       +`<div class="ppx-rs-btns"><button type="button" class="ppx-btn mnl-no">취소</button><button type="button" class="ppx-btn mnl-yes" style="color:var(--red)">삭제</button></div>`;
