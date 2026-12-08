@@ -159,34 +159,8 @@ function mcalPaintPanel(){
   box.innerHTML=`<div class="dpx-record-list">`+us.map((u,ui)=>{
     // 지출 내역 줄·품목 표 = 사람 탭 기록 카드(더치페이 기록 카드)와 같은 함수(_dpxRowsHtml) — 줄마다 결제자·참석자, 눌러서 품목 표
     const rows=_dpxRowsHtml({id:u.id,recs:u.recs},_MCAL.dpx,{time:r=>_mcalRecTime(r,u)});
-    return `<div class="dpx-record-card mcal-dc"><div class="mcal-dh">${ui===0?`<div class="dpx-rc-date">${m}월 ${d}일 (${wd})${us.length>1?` · 만남 ${us.length}회`:''}</div>`:''}<div class="mcal-pr" data-k="${escapeHtml(u.id)}" data-names="${escapeHtml(u.names.join('|'))}"><div class="mcal-pn"><span class="mcal-l">참석자</span><span class="mcal-nm">${escapeHtml(u.names.join(' · '))}</span></div><div class="dpx-rc-total">${fmtMoney(u.total)}원</div></div><div class="mcal-fullbox"></div></div>${rows}</div>`;
+    return `<div class="dpx-record-card mcal-dc"><div class="mcal-dh">${ui===0?`<div class="dpx-rc-date">${m}월 ${d}일 (${wd})${us.length>1?` · 만남 ${us.length}회`:''}</div>`:''}<div class="mcal-pr" data-k="${escapeHtml(u.id)}"><div class="dpx-rc-total">${fmtMoney(u.total)}원</div></div></div>${rows}</div>`;
   }).join('')+`</div>`;
-  mcalFit();
-}
-// 이름이 한 줄에 다 들어가면 그대로, 넘치면 '첫 이름 외 N명 ⌄' — 누르면 아래로 펼침(이름은 쪼개지지 않게 이름 단위 줄바꿈)
-function mcalFit(){
-  document.querySelectorAll('#mcalPanel .mcal-pr').forEach(mt=>{
-    const names=mt.dataset.names.split('|'),nm=mt.querySelector('.mcal-nm'),box=mt.nextElementSibling;
-    const first=names[0]; // 적은 순서의 첫 사람
-    const sep=`<i class="mcal-sep">·</i>`,all=names.map(n=>`<span>${escapeHtml(n)}</span>`).join(sep); // 점 양옆 여백 동일
-    box.innerHTML='';nm.classList.remove('wrap');nm.innerHTML=all;
-    // 한 줄에 못 들어가면 글자를 13 → 11.5px까지 줄여 보고(안드로이드 글꼴이 더 넓다), 그래도 넘칠 때만 '첫이름 외 N명'
-    let fitted=false;
-    for(const px of [13,12.5,12,11.5]){nm.style.fontSize=px+'px';if(nm.scrollWidth<=nm.clientWidth+1){fitted=true;break;}}
-    if(fitted)return;
-    nm.style.fontSize='';
-    if(names.length<=7){nm.classList.add('wrap');return;}   // 7명까지는 접지 않고 이름 단위로 줄바꿈(전부 보이게)
-    nm.classList.remove('wrap');
-    const open=_MCAL.open.has(mt.dataset.k);
-    nm.innerHTML=`<button type="button" class="mcal-tg${open?' open':''}" data-mcal-tg aria-expanded="${open}"><b>${escapeHtml(first)} 외 ${names.length-1}명</b><em><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></em></button>`;
-    if(open){
-      box.innerHTML=`<div class="mcal-full">${names.map(n=>`<span>${escapeHtml(n)}</span>`).join('')}</div>`;
-      // 펼친 회색 상자: 첫 7명이 한 줄에 놓이도록 글자를 13 → 10.5px까지 줄여 맞춘다(안드로이드 글꼴은 더 넓다). 8명째부터는 다음 줄
-      const fb=box.firstElementChild,sp=[...fb.children],seven=sp[Math.min(6,sp.length-1)];let ok=false;
-      for(const px of [13,12.5,12,11.5,11,10.5]){fb.style.fontSize=px+'px';if(seven.offsetTop===sp[0].offsetTop){ok=true;break;}}
-      if(!ok)fb.style.fontSize='12px';
-    }
-  });
 }
 function mcalPaintAll(){mcalPaintChips();mcalPaintGrid();mcalPaintPanel();if(!_isMobileLayout()&&typeof renderSide==='function')renderSide();} // 왼쪽 목록의 거른 사람 표시도 맞춘다
 
@@ -285,11 +259,6 @@ function mcalOpen(){
     if((t=e.target.closest('[data-mcal-add]'))){mcalAdd(t.dataset.mcalAdd);return;}
     if((t=e.target.closest('[data-mcal-rm]'))){_MCAL.filt=_MCAL.filt.filter(n=>n!==t.dataset.mcalRm);mcalPaintAll();return;}
     if(e.target.closest('[data-mcal-clr]')){_MCAL.filt=[];mcalPaintAll();return;}
-    if((t=e.target.closest('[data-mcal-tg]'))){
-      const mt=t.closest('.mcal-pr'),k=mt.dataset.k;
-      _MCAL.open.has(k)?_MCAL.open.delete(k):_MCAL.open.add(k);
-      mcalFit();return;
-    }
     if(e.target.closest('[data-dpx="rcpt"]')||e.target.closest('[data-dpx="open"]')){ // 줄 = 품목 표 펼침, 표 안 '영수증 ›' = 영수증 화면(뒤로 = 달력)
       if(e.target.closest('[data-dpx="open"]'))_detailCrumbNext='만남';
       _psnDpxClick(e,_MCAL.dpx);return;
@@ -304,5 +273,5 @@ function mcalOpen(){
     if(e.key==='Escape'){e.target.value='';mcalSuggest('');}
   });
   document.addEventListener('focusout',e=>{if(e.target&&e.target.id==='mcalQ')setTimeout(()=>{const b=document.getElementById('mcalSug');if(b&&document.activeElement!==document.getElementById('mcalQ')){b.hidden=true;}},160);});
-  window.addEventListener('resize',()=>{if(_mcalOn&&document.getElementById('mcalRoot')){mcalPaintGrid();mcalFit();}});
+  window.addEventListener('resize',()=>{if(_mcalOn&&document.getElementById('mcalRoot')){mcalPaintGrid();}});
 })();
