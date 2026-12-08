@@ -168,8 +168,15 @@ function mcalFit(){
   document.querySelectorAll('#mcalPanel .mcal-pr').forEach(mt=>{
     const names=mt.dataset.names.split('|'),nm=mt.querySelector('.mcal-nm'),box=mt.nextElementSibling;
     const first=names[0]; // 적은 순서의 첫 사람
-    nm.innerHTML=escapeHtml(names.join(' · '));box.innerHTML='';
-    if(nm.scrollWidth<=nm.clientWidth+1)return;
+    const sep=`<i class="mcal-sep">·</i>`,all=names.map(n=>`<span>${escapeHtml(n)}</span>`).join(sep); // 점 양옆 여백 동일
+    box.innerHTML='';nm.classList.remove('wrap');nm.innerHTML=all;
+    // 한 줄에 못 들어가면 글자를 13 → 11.5px까지 줄여 보고(안드로이드 글꼴이 더 넓다), 그래도 넘칠 때만 '첫이름 외 N명'
+    let fitted=false;
+    for(const px of [13,12.5,12,11.5]){nm.style.fontSize=px+'px';if(nm.scrollWidth<=nm.clientWidth+1){fitted=true;break;}}
+    if(fitted)return;
+    nm.style.fontSize='';
+    if(names.length<=7){nm.classList.add('wrap');return;}   // 7명까지는 접지 않고 이름 단위로 줄바꿈(전부 보이게)
+    nm.classList.remove('wrap');
     const open=_MCAL.open.has(mt.dataset.k);
     nm.innerHTML=`<button type="button" class="mcal-tg${open?' open':''}" data-mcal-tg aria-expanded="${open}"><b>${escapeHtml(first)} 외 ${names.length-1}명</b><em><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></em></button>`;
     if(open)box.innerHTML=`<div class="mcal-full">${names.map(n=>`<span>${escapeHtml(n)}</span>`).join('')}</div>`;
