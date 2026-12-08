@@ -77,8 +77,7 @@ const ok=(name,cond,extra)=>{if(!cond)fails.push(name+(extra?` (${extra})`:''));
       }
       // 4일 선택
       await p.click(`#mcalGrid [data-mcal-d="${ym}-04"]`);await p.waitForTimeout(250);
-      const panel=await p.evaluate(()=>({pn:document.querySelector('#mcalPanel .mcal-nm')?.textContent.trim(),tot:document.querySelector('#mcalPanel .dpx-rc-total')?.textContent.trim(),rows:[...document.querySelectorAll('#mcalPanel .dpx-rc-item-row')].map(r=>r.textContent.replace(/\s+/g,' ').trim())}));
-      const alg=await p.evaluate(()=>{const tx=s=>{const g=document.createRange();g.selectNodeContents(document.querySelector(s));return Math.round(g.getClientRects()[0].left)};return [tx('.mcal-nm'),tx('.mcal-dc .dpx-rc-item-name')];});
+      const panel=await p.evaluate(()=>({tot:document.querySelector('#mcalPanel .dpx-rc-total')?.textContent.trim(),rows:[...document.querySelectorAll('#mcalPanel .dpx-rc-item-row')].map(r=>r.textContent.replace(/\s+/g,' ').trim())}));
       const sz=await p.evaluate(()=>{const t=getComputedStyle(document.querySelector('#mcalPanel .mcal-pr .dpx-rc-total')),a=getComputedStyle(document.querySelector('#mcalPanel .dpx-rc-item-amt'));const r=e=>Math.round(document.querySelector(e).getBoundingClientRect().right);return {same:t.fontSize===a.fontSize,blue:t.color!==a.color,right:r('#mcalPanel .mcal-pr .dpx-rc-total')-r('#mcalPanel .dpx-rc-item-amt')};});
       ok(tag+'날짜 카드 합계: 아래 줄 금액과 같은 크기·파란색·오른쪽 끝 정렬',sz.same&&sz.blue&&Math.abs(sz.right)<=2,JSON.stringify(sz));
       const ord=await p.evaluate(()=>{const mk=(id,t,pp)=>({id,date:'2026-11-28',time:t,participants:pp,paidBy:pp[0]});
@@ -87,10 +86,7 @@ const ok=(name,cond,extra)=>{if(!cond)fails.push(name+(extra?` (${extra})`:''));
       ok(tag+'참석자 순서: 가장 많은 영수증의 입력 순서를 따르고 없는 사람은 바로 앞 사람 뒤에',ord==='이정환,박정호,김영석,지유정,조상현,이종현',ord);
       const wt=await p.evaluate(()=>({n:getComputedStyle(document.querySelector('#mcalGrid .mcal-c:not(.out):not(.today) .mcal-n')).fontWeight,e:getComputedStyle(document.querySelector('#mcalGrid .mcal-ev')).fontWeight}));
       ok(tag+'달력 글자 굵기: 일자 400·이름 칩 500',wt.n==='400'&&wt.e==='500',JSON.stringify(wt));
-      ok(tag+'참석자 이름 시작 = 가게 이름 시작(같은 세로선)',alg[0]===alg[1],JSON.stringify(alg));
-      ok(tag+'4일 참석자(나 포함, 영수증에 적은 순서)',/^조상현\s*·\s*이영환$/.test(panel.pn),panel.pn);
-      const n7=await p.evaluate(()=>{const pr=document.querySelector('#mcalPanel .mcal-pr');const cl=pr.cloneNode(true);cl.dataset.k='__t7';cl.dataset.names=['이정환','신유철','이영환','조상현','김아름','김영희','지유정'].join('|');pr.parentElement.appendChild(cl);const sib=document.createElement('div');sib.className='mcal-fullbox';pr.parentElement.appendChild(sib);mcalFit();const nm=cl.querySelector('.mcal-nm');const r={tg:!!nm.querySelector('.mcal-tg'),oneLine:nm.scrollWidth<=nm.clientWidth+1,wrap:nm.classList.contains('wrap'),txt:nm.textContent};cl.remove();sib.remove();return r;});
-      ok(tag+'참석자 7명은 접지 않는다(한 줄 또는 이름 단위 줄바꿈)',!n7.tg&&(n7.oneLine||n7.wrap)&&/지유정/.test(n7.txt),JSON.stringify(n7));
+      ok(tag+'날짜 카드 머리에 참석자 줄 없음(줄마다 참석자가 있어 중복) · 합계는 그대로',await cnt('#mcalPanel .mcal-pn, #mcalPanel .mcal-nm, #mcalPanel .mcal-tg')===0&&await cnt('#mcalPanel .mcal-pr .dpx-rc-total')===1);
       await p.waitForTimeout(700);
       const hd1=await p.evaluate(()=>{const g=n=>[...document.querySelectorAll('#mainSub .mcal-hd > *')][n];const r=e=>Math.round(e.getBoundingClientRect().right);return {t2:g(2).textContent,v2:g(3).textContent,blue:getComputedStyle(g(3)).color!==getComputedStyle(g(1)).color,aligned:r(g(1))===r(g(3))&&r(g(0))===r(g(2))};});
       ok(tag+'헤더: 날짜 선택하면 12월 4일 계 1,003,000원(파랑)',/^12월 4일 계$/.test(hd1.t2)&&hd1.v2==='1,003,000원'&&hd1.blue&&hd1.aligned,JSON.stringify(hd1));
@@ -107,7 +103,7 @@ const ok=(name,cond,extra)=>{if(!cond)fails.push(name+(extra?` (${extra})`:''));
         ok(tag+'PC: 같은 이름 다시 누르면 거르기 해제',pq.on&&pq.filt.length===0&&!pq.sel,JSON.stringify(pq));
       }
       ok(tag+'4일 합계 = 1,003,000원',panel.tot==='1,003,000원',panel.tot);
-      ok(tag+'4일 3줄: 결제 알약 오른쪽에 시간(차수 없음)·자정 넘김 날짜·참석자 줄',panel.rows.length===3&&/늘푸른정육식당조상현 결제20:33조상현, 이영환110,000원/.test(panel.rows[0])&&/축제 노래연습장조상현 결제\d+\/5 05:41조상현, 이영환850,000원/.test(panel.rows[2])&&!/차/.test(panel.rows.join('')),JSON.stringify(panel.rows));
+      ok(tag+'4일 3줄: 결제 알약 오른쪽에 시간(차수 없음)·자정 넘김 날짜·줄마다 참석자',panel.rows.length===3&&/늘푸른정육식당조상현 결제20:33조상현, 이영환110,000원/.test(panel.rows[0])&&/축제 노래연습장조상현 결제\d+\/5 05:41조상현, 이영환850,000원/.test(panel.rows[2])&&!/차/.test(panel.rows.join('')),JSON.stringify(panel.rows));
       // 같은 날짜를 다시 누르면 월 요약으로
       await p.click(`#mcalGrid [data-mcal-d="${ym}-04"]`);await p.waitForTimeout(150);
       ok(tag+'같은 날 다시 누르면 월 요약',await cnt('#mcalPanel .psn-places')===1);
@@ -117,20 +113,6 @@ const ok=(name,cond,extra)=>{if(!cond)fails.push(name+(extra?` (${extra})`:''));
       ok(tag+'한 건짜리도 차수 없음',await cnt('#mcalPanel .dpx-rc-item-row')===1&&!/차/.test(await txt('#mcalPanel .dpx-rc-item-meta')||''));
       // 20일: 8명
       await p.click(`#mcalGrid [data-mcal-d="${ym}-20"]`);await p.waitForTimeout(250);
-      const collapsed=await cnt('#mcalPanel .mcal-tg');
-      if(w<=780){
-        ok(tag+'폰 8명 = 접힘(조상현 외 7명)',collapsed===1&&/조상현 외 7명/.test(await txt('#mcalPanel .mcal-tg')||''));
-        await p.click('#mcalPanel .mcal-tg');await p.waitForTimeout(200);
-        const full=await p.evaluate(()=>[...document.querySelectorAll('#mcalPanel .mcal-full span')].map(e=>e.textContent.trim()));
-        ok(tag+'펼치면 8명 전체(적은 순서 그대로, 나 포함)',full.length===8&&full[0]==='조상현'&&full[1]==='신유철',JSON.stringify(full));
-        const row7=await p.evaluate(()=>{const sp=[...document.querySelectorAll('#mcalPanel .mcal-full span')];const gaps=[];const fb=document.querySelector('#mcalPanel .mcal-full');const lbl=getComputedStyle(sp[0],'::after');return {sevenOnFirstLine:sp[6].offsetTop===sp[0].offsetTop,fs:fb.style.fontSize,afterL:getComputedStyle(sp[0],'::after').marginLeft,mr:getComputedStyle(sp[0]).marginRight};});
-        ok(tag+'펼친 회색 상자: 첫 7명이 한 줄·점 양옆 여백 같음',row7.sevenOnFirstLine&&row7.afterL===row7.mr,JSON.stringify(row7));
-        await p.click('#mcalPanel .mcal-tg');await p.waitForTimeout(150);
-        ok(tag+'다시 누르면 접힘',await cnt('#mcalPanel .mcal-full')===0);
-      }else{
-        const t=await txt('#mcalPanel .mcal-nm')||'';
-        ok(tag+'PC 8명은 한 줄에 다 보이거나 접힘',collapsed===1||t.includes('조상현'),t);
-      }
       ok(tag+'20일 합계 = 498,000원',(await txt('#mcalPanel .dpx-rc-total'))==='498,000원');
       // 사람 탭과 만남 횟수 일치(같은 _mtgUnits 규칙)
       const agree=await p.evaluate(()=>{const idx=_personIndex();return ['이영환','신유철','박정호'].map(n=>{const a=idx.find(x=>x.name===n);const b=mcalUnits().filter(u=>u.names.includes(n)).length;return [n,a&&a.meet,b];});});
