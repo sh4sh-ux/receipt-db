@@ -70,14 +70,15 @@ function fakeDropbox(){
       ok(tag+'상세에 메뉴얼 칸(처음엔 안내·추가 버튼)',await p.locator('#mnlSec .mnl-empty').count()===1&&await p.locator('#mnlSec [data-mnl-add]').count()>=1);
       // 파일 2개(같은 제목) 붙이기 → 올리기
       const pdf=Buffer.from('%PDF-1.4 fake manual');
-      await p.evaluate(async b=>{const f=n=>new File([Uint8Array.from(atob(b),c=>c.charCodeAt(0))],n,{type:'application/pdf'});await mnlAddFiles('rec_m1',[f('조립 설명서.pdf'),f('조립 설명서.pdf')]);},pdf.toString('base64'));
+      await p.evaluate(async b=>{const f=n=>new File([Uint8Array.from(atob(b),c=>c.charCodeAt(0))],n,{type:'application/pdf'});await mnlAddFiles('rec_m1',[f('EDIFICE_687521_KR.pdf')]);await mnlAddFiles('rec_m1',[f('EDIFICE_687521_KR.pdf')]);},pdf.toString('base64'));
       await p.waitForTimeout(200);
+      ok(tag+'파일 제목 기본값 = 첫 품목 + 설명서(파일 이름 아님)',await p.evaluate(async()=>(await dbGet('receipts','rec_m1')).manuals.every(a=>a.title==='선반 설명서'&&a.fileName==='EDIFICE_687521_KR.pdf')));
       ok(tag+'파일 2개가 목록에 PDF 줄로 나옴',await p.locator('#mnlSec .mnl-row .mnl-ic.pdf').count()===2);
       ok(tag+'Dropbox에 올리기 전에는 상세에 올리는 중 표시',/올리는 중/.test(await p.locator('#mnlSec').innerText()));
       const up=await p.evaluate(()=>mnlUploadPending());
       await p.waitForTimeout(300);
       const paths=[...fd.files.keys()];
-      ok(tag+'Dropbox 메뉴얼 폴더에 올라감(날짜 가게 폴더·제목.pdf·같은 이름은 (2))',up===2&&paths.some(x=>x.includes('/메뉴얼/')&&/EDIFICE 옷걸이 선반\/조립 설명서\.pdf$/.test(x))&&paths.some(x=>/조립 설명서 \(2\)\.pdf$/.test(x)),JSON.stringify(paths));
+      ok(tag+'Dropbox 메뉴얼 폴더에 올라감(날짜 가게 폴더·제목.pdf·같은 제목은 (2))',up===2&&paths.some(x=>x.includes('/메뉴얼/')&&/EDIFICE 옷걸이 선반\/선반 설명서\.pdf$/.test(x))&&paths.some(x=>/선반 설명서 \(2\)\.pdf$/.test(x)),JSON.stringify(paths));
       ok(tag+'덮어쓰기·삭제 호출 없음',fd.log.overwrites===0&&fd.log.deletes===0);
       const meta=await p.evaluate(async()=>{const r=await dbGet('receipts','rec_m1');return (r.manuals||[]).map(a=>a.path);});
       ok(tag+'영수증 메타에 Dropbox 경로가 적힘',meta.length===2&&meta.every(x=>x&&x.includes('/메뉴얼/')),JSON.stringify(meta));
@@ -107,7 +108,10 @@ function fakeDropbox(){
       ok(tag+'목록: 메뉴얼 있는 영수증에만 배지',cards.some(c=>/EDIFICE/.test(c.s)&&c.b)&&cards.some(c=>/다른 가게/.test(c.s)&&!c.b),JSON.stringify(cards));
       await p.evaluate(()=>{searchQuery='조립';renderSide();});await p.waitForTimeout(200);
       const sr=await p.evaluate(()=>[...document.querySelectorAll('#sideList .r-card')].map(c=>({s:c.querySelector('.r-card-store').textContent.trim(),h:(c.querySelector('.mnl-hit')||{}).textContent||''})));
-      ok(tag+'검색 ‘조립’: 가게 이름이 아니어도 메뉴얼 제목으로 찾고 ‘메뉴얼 · 제목’ 표시',sr.length===1&&/EDIFICE/.test(sr[0].s)&&/메뉴얼 · 조립/.test(sr[0].h),JSON.stringify(sr));
+      ok(tag+'검색 ‘조립’: 가게 이름이 아니어도 메뉴얼 제목으로 찾고 ‘메뉴얼 · 제목’ 표시',sr.length===1&&/EDIFICE/.test(sr[0].s)&&/메뉴얼 · .*조립.* 외 3개/.test(sr[0].h),JSON.stringify(sr));
+      await p.evaluate(()=>{searchQuery='선반';renderSide();});await p.waitForTimeout(200);
+      const sb=await p.evaluate(()=>[...document.querySelectorAll('#sideList .r-card')].map(c=>({s:c.querySelector('.r-card-store').textContent.trim(),h:(c.querySelector('.mnl-hit')||{}).textContent||''})));
+      ok(tag+'검색 ‘선반’(품목·가게로 걸림): 메뉴얼 제목 줄은 항상 표시',sb.some(c=>/EDIFICE/.test(c.s)&&/^메뉴얼 · 선반 설명서 외 3개$/.test(c.h))&&sb.every(c=>!/다른 가게/.test(c.s)||!c.h),JSON.stringify(sb));
       await p.evaluate(()=>{searchQuery='메뉴얼';renderSide();});await p.waitForTimeout(150);
       ok(tag+'검색 ‘메뉴얼’: 붙여 둔 영수증 전부',await p.locator('#sideList .r-card').count()===1);
       await p.evaluate(()=>{searchQuery='';renderSide();});await p.waitForTimeout(150);
