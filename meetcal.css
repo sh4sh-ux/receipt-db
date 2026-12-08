@@ -118,5 +118,8 @@
   .mcal-pr .dpx-rc-total{grid-column:2;grid-row:1;margin-bottom:6px}
   .mcal-pn{grid-column:1 / -1;grid-row:2}
   .mcal-sep{margin:0 3px}
+  .mcal-full{padding:8px 6px}
+  .mcal-full span{margin-right:2px}
+  .mcal-full span:not(:last-child)::after{margin-left:2px}
   .mcal-fullbox{grid-column:1 / -1;grid-row:3}
 }

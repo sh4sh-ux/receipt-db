@@ -123,6 +123,8 @@ const ok=(name,cond,extra)=>{if(!cond)fails.push(name+(extra?` (${extra})`:''));
         await p.click('#mcalPanel .mcal-tg');await p.waitForTimeout(200);
         const full=await p.evaluate(()=>[...document.querySelectorAll('#mcalPanel .mcal-full span')].map(e=>e.textContent.trim()));
         ok(tag+'펼치면 8명 전체(적은 순서 그대로, 나 포함)',full.length===8&&full[0]==='조상현'&&full[1]==='신유철',JSON.stringify(full));
+        const row7=await p.evaluate(()=>{const sp=[...document.querySelectorAll('#mcalPanel .mcal-full span')];const gaps=[];const fb=document.querySelector('#mcalPanel .mcal-full');const lbl=getComputedStyle(sp[0],'::after');return {sevenOnFirstLine:sp[6].offsetTop===sp[0].offsetTop,fs:fb.style.fontSize,afterL:getComputedStyle(sp[0],'::after').marginLeft,mr:getComputedStyle(sp[0]).marginRight};});
+        ok(tag+'펼친 회색 상자: 첫 7명이 한 줄·점 양옆 여백 같음',row7.sevenOnFirstLine&&row7.afterL===row7.mr,JSON.stringify(row7));
         await p.click('#mcalPanel .mcal-tg');await p.waitForTimeout(150);
         ok(tag+'다시 누르면 접힘',await cnt('#mcalPanel .mcal-full')===0);
       }else{

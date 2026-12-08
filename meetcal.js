@@ -179,7 +179,13 @@ function mcalFit(){
     nm.classList.remove('wrap');
     const open=_MCAL.open.has(mt.dataset.k);
     nm.innerHTML=`<button type="button" class="mcal-tg${open?' open':''}" data-mcal-tg aria-expanded="${open}"><b>${escapeHtml(first)} 외 ${names.length-1}명</b><em><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></em></button>`;
-    if(open)box.innerHTML=`<div class="mcal-full">${names.map(n=>`<span>${escapeHtml(n)}</span>`).join('')}</div>`;
+    if(open){
+      box.innerHTML=`<div class="mcal-full">${names.map(n=>`<span>${escapeHtml(n)}</span>`).join('')}</div>`;
+      // 펼친 회색 상자: 첫 7명이 한 줄에 놓이도록 글자를 13 → 10.5px까지 줄여 맞춘다(안드로이드 글꼴은 더 넓다). 8명째부터는 다음 줄
+      const fb=box.firstElementChild,sp=[...fb.children],seven=sp[Math.min(6,sp.length-1)];let ok=false;
+      for(const px of [13,12.5,12,11.5,11,10.5]){fb.style.fontSize=px+'px';if(seven.offsetTop===sp[0].offsetTop){ok=true;break;}}
+      if(!ok)fb.style.fontSize='12px';
+    }
   });
 }
 function mcalPaintAll(){mcalPaintChips();mcalPaintGrid();mcalPaintPanel();if(!_isMobileLayout()&&typeof renderSide==='function')renderSide();} // 왼쪽 목록의 거른 사람 표시도 맞춘다
