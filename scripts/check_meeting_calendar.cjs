@@ -65,6 +65,10 @@ const ok=(name,cond,extra)=>{if(!cond)fails.push(name+(extra?` (${extra})`:''));
         ok(tag+'달력으로 돌아옴',await p.evaluate(()=>document.querySelector('.mcal-cal').getClientRects().length>0));
         await p.evaluate(()=>{_MCAL.sel='';mcalPaintGrid();mcalPaintPanel();}); // 뒤 검사가 날짜를 처음부터 누르도록 되돌림
       }
+      if(w>780){ // PC: 검색칸 ↔ 월 이동 줄 ↔ 달력 사이 여백이 같다
+        const g=await p.evaluate(()=>{const R=s=>document.querySelector(s).getBoundingClientRect();const q=R('.mcal-q'),a=R('#mcalRoot .dpx-hmn-arr'),c=R('.mcal-cal');return {top:+(a.top-q.bottom).toFixed(1),bottom:+(c.top-a.bottom).toFixed(1)};});
+        ok(tag+'검색칸↔월 이동 줄·월 이동 줄↔달력 여백이 같음(18px)',Math.abs(g.top-g.bottom)<=1&&Math.abs(g.top-18)<=1,JSON.stringify(g));
+      }
       // 처음엔 월 요약 카드(날짜를 고르기 전) — 만남 3회·함께한 사람 7명·총 지출
       const hd0=await p.evaluate(()=>{const g=n=>[...document.querySelectorAll('#mainSub .mcal-hd > *')][n];const r=e=>Math.round(e.getBoundingClientRect().right);const ms=document.getElementById('mainSub').getBoundingClientRect();
         return {left:document.querySelector('#mainSub .mcal-sub-l').textContent.trim(),t1:g(0).textContent,v1:g(1).textContent,t2:g(2).textContent,v2:g(3).textContent,labelsAligned:r(g(0))===r(g(2)),valuesAligned:r(g(1))===r(g(3)),valueEdge:Math.abs(r(g(1))+4-Math.round(ms.right))<=2,w:getComputedStyle(g(1)).fontWeight};});

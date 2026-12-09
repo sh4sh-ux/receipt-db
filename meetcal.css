@@ -46,7 +46,8 @@
 /* PC: 검색칸을 왼쪽 패널 검색칸과 같은 높이(헤더 선 바로 아래)에 두고 월 이동은 그 아래로 */
 @media(min-width:781px){
   .mcal{display:flex;flex-direction:column;padding-top:0}
-  .mcal-flt{order:-1;margin:-14px 0 10px}
+  .mcal-flt{order:-1;margin:-14px 0 8px}
+  .mcal .dpx-hist-month-nav{margin-bottom:10px} /* 검색칸↔월 이동 줄, 월 이동 줄↔달력 여백을 같게(둘 다 18px) */
   .mcal-q input{height:40px}
 }
 
