@@ -22,7 +22,8 @@
 .mcal-c.out{cursor:default}.mcal-c.out .mcal-n{opacity:.4}
 .mcal-c.pc{min-height:88px;align-items:stretch;border-left:1px solid var(--sep);padding:5px 6px 5px 5px}
 .mcal-c.pc:nth-child(7n+1){border-left:0;padding-left:6px}
-.mcal-c.sel{background:var(--blue-bg)}
+.mcal-c.sel{background:color-mix(in srgb,var(--fill) 55%,transparent)} /* 선택한 날짜 칸 = 목록의 선택 줄과 같은 회색 계열이되 더 옅게 */
+.mcal-c.sel:not(.today):not(.sun):not(.sat) .mcal-n{color:var(--label)} /* 배경이 옅어진 만큼 날짜 글자는 기본 글자색(진하게) */
 .mcal-n{font-size:13px;font-weight:400}
 .mcal-c.sun .mcal-n{color:var(--red)}.mcal-c.sat .mcal-n{color:var(--blue)}
 .mcal-c.pc .mcal-n{align-self:flex-start;font-size:12.5px}
@@ -70,11 +71,11 @@
 .mcal-vl .mcal-list{display:block}
 .mcal-li{display:block;width:100%;text-align:left;border-top:1px solid var(--sep);color:inherit;padding:12px 16px;cursor:pointer} /* 좌우 16px = 아래 날짜 카드(.mcal-dh)의 안여백 → 글자가 카드와 같은 x에서 시작·끝난다 */
 .mcal-li:first-child,.mcal-mh+.mcal-li{border-top:0}
-.mcal-li.sel{background:var(--blue-bg)}
-.mcal-li-d{display:block;font-size:11px;color:var(--label3)} /* = 카드 날짜(.dpx-rc-date) */
+.mcal-li.sel{background:var(--fill)} /* 선택한 줄 = 중립 회색 틴트(파란 배경은 목록 속에서 튀었다) */
+.mcal-li-d{display:block;font-size:11px;color:var(--label2)} /* = 카드 날짜(.dpx-rc-date) */
 .mcal-li-r{display:flex;align-items:baseline;gap:10px;margin-top:2px}
-.mcal-li-n{flex:1;min-width:0;font-size:13px;color:var(--label3);line-height:1.45;white-space:nowrap;overflow:hidden} /* 참석자 = 카드 참석자(11px)보다 2px 크게·회색 */
-.mcal-li-t{flex:none;font-weight:600;font-size:13px;color:var(--label3);white-space:nowrap} /* 금액 = 카드 금액(.dpx-rc-item-amt)과 같은 크기·굵기, 회색 */
+.mcal-li-n{flex:1;min-width:0;font-size:13px;color:var(--label2);line-height:1.45;white-space:nowrap;overflow:hidden} /* 참석자 = 카드 참석자(11px)보다 2px 크게·회색 */
+.mcal-li-t{flex:none;font-weight:600;font-size:13px;color:var(--label2);white-space:nowrap} /* 금액 = 카드 금액(.dpx-rc-item-amt)과 같은 크기·굵기, 회색 */
 .mcal-ln{border:0;background:none;font:inherit;color:var(--blue);padding:0 0 0 2px;cursor:pointer;display:inline-flex;align-items:baseline;gap:3px;white-space:nowrap}
 .mcal-ln b{font-weight:500}
 .mcal-ln em{font-style:normal;display:inline-grid;place-items:center;transition:transform .15s}
