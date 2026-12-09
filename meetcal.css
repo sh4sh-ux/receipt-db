@@ -70,7 +70,7 @@
 .mcal-vl .mcal-list{display:block}
 .mcal-li{display:block;width:100%;text-align:left;border-top:1px solid var(--sep);color:inherit;padding:12px 16px;cursor:pointer} /* 좌우 16px = 아래 날짜 카드(.mcal-dh)의 안여백 → 글자가 카드와 같은 x에서 시작·끝난다 */
 .mcal-li:first-child,.mcal-mh+.mcal-li{border-top:0}
-.mcal-li.sel{background:var(--blue-bg)}
+.mcal-li.sel{background:var(--fill)} /* 선택한 줄 = 중립 회색 틴트(파란 배경은 목록 속에서 튀었다) */
 .mcal-li-d{display:block;font-size:11px;color:var(--label2)} /* = 카드 날짜(.dpx-rc-date) */
 .mcal-li-r{display:flex;align-items:baseline;gap:10px;margin-top:2px}
 .mcal-li-n{flex:1;min-width:0;font-size:13px;color:var(--label2);line-height:1.45;white-space:nowrap;overflow:hidden} /* 참석자 = 카드 참석자(11px)보다 2px 크게·회색 */
