@@ -137,36 +137,46 @@ async function mnlUploadPending(){
 // ── 옛 위치('메뉴얼/…'·'설명서/<날짜 가게>/…')의 파일을 '설명서/날짜 가게 - 제목.확장자'로 옮긴다(v6.20).
 // ⚠️ 옮기기만 한다 — move_v2(autorename:false)라 같은 이름이 있으면 실패하고 (2)… 로 다시 시도하며 덮어쓰지 않고, 지우지 않는다. 옮긴 뒤 영수증의 path를 고친다.
 // 이미 '설명서/' 바로 아래면 건너뛰므로 끝난 파일은 다시 건드리지 않고, 파일이 없으면(다른 기기가 먼저 옮김 등) path를 그대로 둔다.
-let _mnlMigrating=false;
-async function mnlMigrateFlat(){
-  if(_mnlMigrating||typeof dbxIsConnected!=='function'||!dbxIsConnected())return 0;
-  _mnlMigrating=true;let n=0;
+let _mnlMigrating=false,_mnlWarned=false;
+function _mnlIsFlat(a){return !a.path||_pkey(a.path.replace(/\/[^/]*$/,''))===_pkey(_DBX_DATA_DIR+'/설명서');}
+// opts.only = 이 첨부 id만(설명서 창의 [지금 옮기기]), opts.verbose = 결과·실패 사유를 알림으로 보여 줌. 반환 {n,notFound,errors,busy}
+async function mnlMigrateFlat(opts={}){
+  const res={n:0,notFound:[],errors:[],busy:false};
+  if(typeof dbxIsConnected!=='function'||!dbxIsConnected())return res;
+  if(_mnlMigrating){res.busy=true;if(opts.verbose)toast('동기화 중이라 잠시 뒤에 다시 눌러 주세요',{type:'warning'});return res;}
+  _mnlMigrating=true;
   try{
     await _dbxResolveRoot();
-    const dir=_DBX_DATA_DIR+'/설명서',dk=_pkey(dir);
+    const dir=_DBX_DATA_DIR+'/설명서';
     const todo=[];
-    for(const r of receipts)for(const a of mnlList(r))if(a.kind==='file'&&a.path&&_pkey(a.path.replace(/\/[^/]*$/,''))!==dk)todo.push([r,a]);
-    if(!todo.length)return 0;
-    await _dbxEnsureFolder(dir);
-    const token=await _dbxToken();
-    for(const [r,a] of todo){
-      const ext=_mnlExt(a.path)||_mnlExt(a.fileName)||(_mnlIsPdf(a)?'pdf':'jpg'),base=_mnlFlatBase(r,a);
-      let moved='';
-      for(let i=1;i<=9&&!moved;i++){
-        const to=`${dir}/${base}${i>1?` (${i})`:''}.${ext}`;
-        const resp=await fetch('https://api.dropboxapi.com/2/files/move_v2',{method:'POST',headers:{'Authorization':'Bearer '+token,'Content-Type':'application/json'},
-          body:JSON.stringify({from_path:a.path,to_path:to,autorename:false,allow_ownership_transfer:false})});
-        if(resp.ok){moved=to;break;}
-        const t=await resp.text();
-        if(t.includes('from_lookup/not_found'))break;          // 이미 없음 — path는 건드리지 않는다
-        if(!t.includes('conflict')){console.warn('mnl migrate',t);break;}
+    for(const r of receipts)for(const a of mnlList(r))if(a.kind==='file'&&a.path&&!_mnlIsFlat(a)&&(!opts.only||opts.only===a.id))todo.push([r,a]);
+    if(todo.length){
+      await _dbxEnsureFolder(dir);
+      const token=await _dbxToken();
+      for(const [r,a] of todo){
+        const ext=_mnlExt(a.path)||_mnlExt(a.fileName)||(_mnlIsPdf(a)?'pdf':'jpg'),base=_mnlFlatBase(r,a);
+        let moved='',why='';
+        for(let i=1;i<=9&&!moved;i++){
+          const to=`${dir}/${base}${i>1?` (${i})`:''}.${ext}`;
+          const resp=await fetch('https://api.dropboxapi.com/2/files/move_v2',{method:'POST',headers:{'Authorization':'Bearer '+token,'Content-Type':'application/json'},
+            body:JSON.stringify({from_path:a.path,to_path:to,autorename:false,allow_ownership_transfer:false})});
+          if(resp.ok){moved=to;break;}
+          const t=await resp.text();
+          if(t.includes('from_lookup/not_found')){res.notFound.push(a.path);why='nf';break;}   // 이미 없음 — path는 건드리지 않는다
+          if(!t.includes('conflict')){why=t.slice(0,160);console.warn('mnl migrate',t);res.errors.push(why);break;}
+        }
+        if(moved){await _mnlMutate(r.id,l=>{const x=l.find(y=>y.id===a.id);if(x&&x.path===a.path)x.path=moved;});res.n++;mnlRefresh(r.id);}
       }
-      if(moved){await _mnlMutate(r.id,l=>{const x=l.find(y=>y.id===a.id);if(x&&x.path===a.path)x.path=moved;});n++;mnlRefresh(r.id);}
     }
-  }catch(e){console.warn('mnlMigrateFlat',e.message||e);}
+  }catch(e){console.warn('mnlMigrateFlat',e.message||e);res.errors.push(String(e.message||e));}
   finally{_mnlMigrating=false;}
-  if(n&&typeof toast==='function')toast(`설명서 ${n}개를 새 위치로 옮겼어요`,{type:'success',duration:4000});
-  return n;
+  if(typeof toast==='function'){
+    if(res.n)toast(`설명서 ${res.n}개를 새 위치로 옮겼어요`,{type:'success',duration:4000});
+    else if(opts.verbose&&!res.notFound.length&&!res.errors.length)toast('옮길 파일이 없어요',{type:'success'});
+    if(res.notFound.length&&(opts.verbose||!_mnlWarned)){_mnlWarned=true;toast(`Dropbox에서 설명서 파일을 찾지 못했어요: ${res.notFound[0]}`,{type:'warning',duration:9000});}
+    else if(res.errors.length&&(opts.verbose||!_mnlWarned)){_mnlWarned=true;toast(`설명서를 옮기지 못했어요: ${res.errors[0]}`,{type:'error',duration:9000});}
+  }
+  return res;
 }
 let _mnlKickT=0;
 function mnlKick(){   // 붙인 직후: 파일 올리고 → 동기화(메타 올리기)
@@ -232,11 +242,14 @@ function mnlSheet(rid,{attId=null,kind=''}={}){
     card.innerHTML=`<div class="mtg-sheet-hd"><div class="mtg-sheet-title">${title}</div><button class="mtg-sheet-x" type="button" aria-label="닫기">×</button></div>`
       +`<div class="ppx-rs-sub">${esc(r.store||'영수증')} · ${esc(r.date||'')}</div>${prev}`
       +((a0&&k!=='memo')?`<div class="mnl-open"><button type="button" class="ppx-btn primary" data-open>${k==='link'?'링크 열기':'열기'}</button></div>`:'')
+      +((a0&&k==='file'&&a0.path&&typeof dbxIsConnected==='function'&&dbxIsConnected()&&!_mnlIsFlat(a0))?`<div class="mnl-old"><span>이 파일은 옛 폴더에 있어요. 동기화 때 설명서 폴더로 옮겨요.</span><button type="button" class="ppx-btn" data-move>지금 옮기기</button></div>`:'')
       +`<form class="ppx-rs-form" novalidate><label><span>제목</span><input name="title" maxlength="80" autocomplete="off" value="${esc(a0?a0.title:'')}" placeholder="${k==='link'?'예: 제조사 조립 영상':k==='memo'?'예: 조립 메모':'예: 조립 설명서'}"></label>`
       +(k==='link'?`<label><span>주소</span><input name="url" inputmode="url" autocapitalize="off" autocomplete="off" value="${esc(a0?a0.url:'')}" placeholder="https://"></label>`:'')
       +`<label><span>${k==='memo'?'내용':'메모'}</span><textarea name="memo" rows="${k==='memo'?7:4}" placeholder="${k==='memo'?'조립 순서, 주의할 점 등':'선택'}">${esc(a0?a0.memo||'':'')}</textarea></label>`
       +`<p class="pp-error" role="alert"></p><div class="ppx-rs-btns">${a0?'<button type="button" class="ppx-btn mnl-del">삭제</button>':'<button type="button" class="ppx-btn mnl-cancel">취소</button>'}<button type="submit" class="ppx-btn primary">저장</button></div></form>`;
     card.querySelector('.mtg-sheet-x').onclick=()=>close();
+    const mv=card.querySelector('[data-move]');
+    if(mv)mv.onclick=async()=>{mv.disabled=true;mv.textContent='옮기는 중…';const r2=await mnlMigrateFlat({only:a0.id,verbose:true});if(r2.n)close(()=>mnlSheet(rid,{attId:a0.id}));else{mv.disabled=false;mv.textContent='지금 옮기기';}};
     const op=card.querySelector('[data-open]');
     if(op)op.onclick=()=>{if(k==='link'){window.open(a0.url,'_blank','noopener');}else mnlOpenFile(a0);};
     const f=card.querySelector('form'),err=f.querySelector('.pp-error');
@@ -294,4 +307,6 @@ function mnlSheet(rid,{attId=null,kind=''}={}){
   document.addEventListener('keydown',e=>{
     if((e.key==='Enter'||e.key===' ')&&e.target.matches&&e.target.matches('#mnlSec [data-mnl-open]')){e.preventDefault();e.target.click();}
   });
+  // 동기화가 길어지거나 막혀도 옛 위치의 설명서는 옮겨지게: 앱을 연 뒤 한 번 따로 시도한다(이미 끝난 것은 건드리지 않아 안전)
+  setTimeout(()=>{if(typeof dbxIsConnected==='function'&&dbxIsConnected()&&typeof receipts!=='undefined'&&receipts.length)mnlMigrateFlat().catch(e=>console.warn('mnlMigrateFlat',e.message||e));},8000);
 })();
