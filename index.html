@@ -59,7 +59,7 @@
 // 설치형 앱은 온라인에서 항상 최신 문서를 먼저 받고, 연결이 끊긴 경우에만
 // 버전별 앱 셸 캐시로 되돌아간다. 새 워커가 활성화되면 열린 옛 문서를 한 번만 자동 갱신한다.
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'||location.hostname==='127.0.0.1')){
-  const _swVersion='v6.23';
+  const _swVersion='v6.24';
   let _swRegistration=null,_swReloading=false;
   const _checkAppUpdate=async()=>{
     try{
@@ -4908,7 +4908,7 @@ body.picker-modal-open{overscroll-behavior:none;}
 //   ⑧ 분담 칩 여백. ⑨ 참석 내역 인원/분담금 우측정렬. ⑩ 전역 tabular-nums(더치페이식 숫자·콤마 정렬).
 // v3.35 — 사람별 분담 정확도: 한턱(treat)·깍두기(splitExclude/제외) + '참석자별 분담'→'사람별 분담'(적응형
 //   부제) + 이름 클릭→인물 검색. 계산은 _receiptShare/_participantSplit 단일 진실원으로 통일.
-const APP_VERSION='v6.23';
+const APP_VERSION='v6.24';
 
 const _desktopPickerMq=window.matchMedia('(hover:hover) and (pointer:fine)');
 const THEME_STORAGE_KEY='receiptDbTheme';
@@ -16078,13 +16078,14 @@ async function dbxSyncNow(force=false,upload=true){
     }
     // 앱에서 사진을 붙인 영수증 중 아직 완료 폴더에 못 올라간 것 따라잡기
     if(downloadOk!==false){
+      // 설명서(첨부) 올리기·옮기기는 사진 정리(오래 걸리거나 도중에 실패할 수 있음)보다 먼저 — 서로 독립이라 앞 단계가 막혀도 돌아야 한다
+      if(typeof mnlUploadPending==='function')await mnlUploadPending().catch(e=>console.warn('mnlUploadPending',e.message||e));  // 붙여 둔 설명서 파일 → Dropbox 설명서 폴더
+      if(typeof mnlMigrateFlat==='function')await mnlMigrateFlat().catch(e=>console.warn('mnlMigrateFlat',e.message||e));        // 옛 위치(메뉴얼/·날짜 폴더)의 설명서 → 설명서/ 바로 아래·새 이름
       const _rv=await _dbxRepairV404().catch(e=>{console.warn('repair v4.04:',e.message||e);return {restored:0,relinked:0};});
       if(_rv.restored||_rv.relinked)toast(`완료 JPG ${_rv.restored?`${_rv.restored}개를 되살리고 `:''}영수증 ${_rv.relinked}건을 다시 연결했어요`,{type:'success',duration:6000});
       await _autoRenameCompleted();
       const archived=await _dbxArchivePending();
       if(archived>0)toast(`사진 ${archived}장을 완료 JPG·PDF로 정리했어요`,{type:'success',duration:4000});
-      if(typeof mnlUploadPending==='function')await mnlUploadPending(); // 붙여 둔 설명서 파일 → Dropbox 설명서 폴더
-      if(typeof mnlMigrateFlat==='function')await mnlMigrateFlat(); // 옛 위치(메뉴얼/·날짜 폴더)의 설명서 → 설명서/ 바로 아래·새 이름
     }
     if((upload||scanned>0)&&downloadOk!==false)await dbxSyncUpload(); // 로컬 최신본 올리기
   }finally{
