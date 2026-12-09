@@ -368,10 +368,10 @@ P오플레 클래식 플레인 1+1 680.0g | 1 | 3,980 | 3,980
 - 검색은 비교할 때만 공백을 뺀다(`_sqz`, 매장명·품목명): 저장된 이름·한글 조합 입력 동작은 건드리지 말 것. 검사 `check_search_spec.cjs`.
 
 ## 설명서 — 영수증에 설명서·보증서 붙이기 (v6.15 · 사용자 설계, 이름은 v6.17에 ‘메뉴얼’ → ‘설명서’)
-- 영수증 상세 `설명서` 칸(메모 위, `mnlDecorateReceipt`)에 **파일(PDF·이미지, 30MB↓)·링크(http/https만)·메모**를 붙인다. 메타 = `receipt.manuals[{id,kind:'file'|'link'|'memo',title,url,memo,fileName,mime,size,path,addedAt}]` → 영수증과 함께 동기화·JSON 백업. **파일 본문은 sync JSON·백업에 넣지 않는다**: IndexedDB `manuals`(DB_VER 3) + Dropbox `/07_Apps/영수증(RECEIPT-DB)/설명서/날짜 가게 - 제목.확장자`(v6.19~ 날짜 폴더 없이 평평하게. 그 전에 올린 파일은 옛 `메뉴얼/`·`설명서/<날짜 가게>/` 위치 그대로 — 파일마다 `path`를 저장하므로 읽기·삭제에 문제 없다. 앱 밖에서 옮기지 않는 게 좋지만(v6.26~ 기억한 경로에 없으면 `_mnlLocate`가 `설명서/`·`메뉴얼/` 아래에서 같은 파일 이름·크기로 찾아 옮기기·열기를 되살린다 — 폴더 이름을 바꿔도 동작). ‘메뉴얼’은 표준 표기도 아니다(매뉴얼). v6.20부터 동기화 때(v6.24~ 사진 정리보다 먼저) `mnlMigrateFlat`이 옛 위치 파일을 `설명서/날짜 가게 - 제목`으로 옮기고 path를 고친다 — 옮기기만, `autorename:false`, 지우지 않음, 이미 평평한 것은 건드리지 않음. v6.25: 설명서 창 [지금 옮기기]·실패 사유 알림·앱을 연 8초 뒤 따로 한 번 시도)(`mnlUploadPending`, 동기화 끝에서도 돈다). 다른 기기는 열 때 `_mnlBlob`이 `path`로 내려받아 저장.
-- ⚠️ Dropbox 규칙: 올릴 땐 `mode:'add'`·`autorename:false`(같은 이름이면 `(2)`…, 덮어쓰기·사본 금지), 지울 땐 `_dbxTrash`뿐. 영수증을 지워도 Dropbox 설명서 파일은 두고 로컬 본문만 지운다. 제목을 고쳐도 Dropbox 파일 이름은 처음 그대로.
+- 영수증 상세 `설명서` 칸(메모 위, `mnlDecorateReceipt`)에 **파일(PDF·이미지, 30MB↓)·링크(http/https만)·메모**를 붙인다. 메타 = `receipt.manuals[{id,kind:'file'|'link'|'memo',title,url,memo,fileName,mime,size,path,addedAt}]` → 영수증과 함께 동기화·JSON 백업. **파일 본문은 sync JSON·백업에 넣지 않는다**: IndexedDB `manuals`(DB_VER 3) + Dropbox `/07_Apps/영수증(RECEIPT-DB)/설명서/YYMMDD_제목_가게.확장자`(v6.19~ 날짜 폴더 없이 평평하게, v6.27~ 이름 형식 `YYMMDD_제목_가게` — 완료 JPG 이름과 같은 꼴, 제목·날짜·가게가 바뀌면 `mnlMigrateFlat`이 이름만 따라 바꾼다(`_mnlNameOk`)). 그 전에 올린 파일은 옛 `메뉴얼/`·`설명서/<날짜 가게>/` 위치 그대로 — 파일마다 `path`를 저장하므로 읽기·삭제에 문제 없다. 앱 밖에서 옮기지 않는 게 좋지만(v6.26~ 기억한 경로에 없으면 `_mnlLocate`가 `설명서/`·`메뉴얼/` 아래에서 같은 파일 이름·크기로 찾아 옮기기·열기를 되살린다 — 폴더 이름을 바꿔도 동작). ‘메뉴얼’은 표준 표기도 아니다(매뉴얼). v6.20부터 동기화 때(v6.24~ 사진 정리보다 먼저) `mnlMigrateFlat`이 옛 위치 파일을 `설명서/날짜 가게 - 제목`으로 옮기고 path를 고친다 — 옮기기만, `autorename:false`, 지우지 않음, 이미 평평한 것은 건드리지 않음. v6.25: 설명서 창 [지금 옮기기]·실패 사유 알림·앱을 연 8초 뒤 따로 한 번 시도)(`mnlUploadPending`, 동기화 끝에서도 돈다). 다른 기기는 열 때 `_mnlBlob`이 `path`로 내려받아 저장.
+- ⚠️ Dropbox 규칙: 올릴 땐 `mode:'add'`·`autorename:false`(같은 이름이면 `(2)`…, 덮어쓰기·사본 금지), 지울 땐 `_dbxTrash`뿐. 영수증을 지워도 Dropbox 설명서 파일은 두고 로컬 본문만 지운다. 제목을 고치면 Dropbox 파일 이름도 따라 바뀐다(v6.27 — 설명서 창 저장 때 바로, 아니면 동기화 때).
 - 저장 경로 규칙: 상세 저장은 `_dbNow.manuals`를 보존(그 사이 다른 기기가 늘린 것 포함), 복사본(`_duplicateReceipt`)은 `manuals`를 가져가지 않는다. 변경은 `_mnlMutate`로 최신 레코드에만 쓴다(`_putScanPath`와 같은 이유).
-- 목록: `_cardHtml`의 클립 배지, 검색 `mnlMatch`(제목·메모·파일 이름·주소, ‘설명서’·‘매뉴얼’·‘메뉴얼’·‘첨부’면 붙인 영수증 전부) + `.mnl-hit`(검색 중 설명서이 붙은 영수증마다 `설명서 · 제목 외 N개`를 항상 표시, v6.16). 파일 제목 기본값 = `<첫 품목> 설명서`(`_mnlDefaultTitle`, 파일 이름은 `fileName`에만), 내역 칩 `data-photo-filter="manual"`.
+- 목록: `_cardHtml`의 클립 배지, 검색 `mnlMatch`(제목·메모·파일 이름·주소, ‘설명서’·‘매뉴얼’·‘메뉴얼’·‘첨부’면 붙인 영수증 전부) + `.mnl-hit`(검색 중 설명서이 붙은 영수증마다 `설명서 · 제목 외 N개`를 항상 표시, v6.16). 파일 제목 기본값 = `설명서(<첫 품목>)`(`_mnlDefaultTitle`, 파일 이름은 `fileName`에만), 내역 칩 `data-photo-filter="manual"`.
 - 보류: ‘번역 요청 복사’(ChatGPT 등에 붙여 번역을 받아 메모에 붙이는 방식 — 외부 API 금지 원칙), 첨부 공유. 실기기(iOS PWA)에서 PDF 열기(`window.open('')` 먼저 열기)는 확인 필요.
 - 검사: `check_manual.cjs`(가짜 Dropbox).
 
@@ -532,7 +532,7 @@ v2.32까지는 감시 폴더를 아예 분리해 두었지만(맥=`01_Personal/�
 - 문장 속 이름 뒤 조사(이/가·과/와)는 **`_psnJosa(이름,'이','가')`로 붙인다**(받침 기준) — '이'로 고정하지 말 것(v4.40, '어머니이 …').
 
 ## 현재 상태 (2026-10-29 기준)
-- **버전 `v6.26`**. GitHub `sh4sh-ux/receipt-db`(GitHub Pages 배포). v4.64~는 Claude Code 웹 세션, v4.85~v5.28(PR #120~#163)은 Codex가 작업했다 — 두 곳에서 번갈아 작업하므로 **시작할 때 `git fetch` 후 `origin/main`을 기준으로** 브랜치를 맞출 것(브랜치가 낡아 있었다).
+- **버전 `v6.27`**. GitHub `sh4sh-ux/receipt-db`(GitHub Pages 배포). v4.64~는 Claude Code 웹 세션, v4.85~v5.28(PR #120~#163)은 Codex가 작업했다 — 두 곳에서 번갈아 작업하므로 **시작할 때 `git fetch` 후 `origin/main`을 기준으로** 브랜치를 맞출 것(브랜치가 낡아 있었다).
 - 데이터: 실데이터 백업 기준(2026-09-27 점검) 영수증 151건(2025-03 ~ 2026-09), 사진 142장, 선불권 사용. 3,000건 가상 데이터에서도 목록 0.01초·검색 0.1초·사람 화면 0.4초(데스크탑).
 
 ### 작업 흐름 (Claude Code 웹 세션)

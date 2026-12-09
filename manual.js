@@ -1,6 +1,6 @@
 // 설명서(조립·사용 설명서·보증서 등 첨부) — 영수증 상세 '설명서' 칸에 PDF·이미지·링크·메모를 붙인다.
 // 메타는 receipt.manuals[]({id,kind:'file'|'link'|'memo',title,url,memo,fileName,mime,size,path,addedAt}) — 영수증과 함께 동기화·백업된다.
-// 파일 본문은 IndexedDB 'manuals' 저장소 + Dropbox '설명서/' 폴더 바로 아래 '날짜 가게 - 제목.확장자'(v6.19~. 그 전에 올린 파일은 옛 '메뉴얼/'·'설명서/<날짜 가게>/' 위치 그대로 — 파일마다 path를 저장하므로 문제 없다)(사진 images/와 따로).
+// 파일 본문은 IndexedDB 'manuals' 저장소 + Dropbox '설명서/' 폴더 바로 아래 'YYMMDD_제목_가게.확장자'(v6.27~, 제목·날짜·가게가 바뀌면 이름도 따라 바뀜. 그 전 파일은 동기화 때 새 이름·새 위치로 옮김 — 파일마다 path를 저장한다).
 // ⚠️ Dropbox 규칙: 올릴 때 mode:'add'·autorename:false(덮어쓰기·사본 금지), 지울 때는 _dbxTrash(정리 보관함)만. 영수증을 지워도 Dropbox 파일은 남긴다.
 const _MNL_MAX=30*1024*1024;
 function mnlList(r){return Array.isArray(r&&r.manuals)?r.manuals:[];}
@@ -123,10 +123,17 @@ async function mnlOpenFile(a){
 
 // ── 올리기(Dropbox '설명서/날짜 가게 - 제목.확장자')
 let _mnlUploading=false;
-// '날짜 가게 - 제목'(확장자 앞까지) — 폴더에서 이름만 봐도 어느 영수증의 무슨 설명서인지 알도록
+// 'YYMMDD_제목_가게'(확장자 앞까지) — 완료 JPG 이름(260519_영수증(27,020)_하나로마트 청담점)과 같은 꼴. 폴더에서 이름만 봐도 어느 영수증의 무슨 설명서인지 알도록.
+// 제목에 '조립설명서(EDIFICE 옷걸이 선반)'처럼 적으면 261207_조립설명서(EDIFICE 옷걸이 선반)_코스트코 하남점.pdf 가 된다.
 function _mnlFlatBase(r,a){
-  const head=[_mnlSafe(r.date),_mnlSafe(r.store).slice(0,28)].filter(Boolean).join(' '),title=_mnlSafe(a.title)||'설명서';
-  return ((head?head+' - ':'')+title).slice(0,110);
+  const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(r.date||''),ymd=m?m[1].slice(2)+m[2]+m[3]:'';
+  return [ymd,_mnlSafe(a.title)||'설명서',_mnlSafe(r.store).slice(0,28)].filter(Boolean).join('_').slice(0,120);
+}
+// 이미 설명서/ 바로 아래에 있고 파일 이름도 지금 제목·날짜·가게에 맞는가(같은 이름 충돌로 붙은 (2)는 허용)
+function _mnlNameOk(r,a){
+  if(!_mnlIsFlat(a))return false;
+  const cur=_nfc((a.path.split('/').pop()||'').replace(/\.[^.]+$/,'')).toLowerCase(),base=_nfc(_mnlFlatBase(r,a)).toLowerCase();
+  return cur===base||(cur.startsWith(base+' (')&&/^\(\d\)$/.test(cur.slice(base.length+1)));
 }
 async function _mnlUploadOne(r,a,blob){
   await _dbxResolveRoot();
@@ -170,7 +177,7 @@ let _mnlMigrating=false,_mnlWarned=false;
 function _mnlIsFlat(a){return !a.path||_pkey(a.path.replace(/\/[^/]*$/,''))===_pkey(_DBX_DATA_DIR+'/설명서');}
 // opts.only = 이 첨부 id만(설명서 창의 [지금 옮기기]), opts.verbose = 결과·실패 사유를 알림으로 보여 줌. 반환 {n,notFound,errors,busy}
 async function mnlMigrateFlat(opts={}){
-  const res={n:0,notFound:[],errors:[],busy:false};
+  const res={n:0,renamed:0,notFound:[],errors:[],busy:false};
   if(typeof dbxIsConnected!=='function'||!dbxIsConnected())return res;
   if(_mnlMigrating){res.busy=true;if(opts.verbose)toast('동기화 중이라 잠시 뒤에 다시 눌러 주세요',{type:'warning'});return res;}
   _mnlMigrating=true;
@@ -178,12 +185,12 @@ async function mnlMigrateFlat(opts={}){
     await _dbxResolveRoot();
     const dir=_DBX_DATA_DIR+'/설명서';
     const todo=[];
-    for(const r of receipts)for(const a of mnlList(r))if(a.kind==='file'&&a.path&&!_mnlIsFlat(a)&&(!opts.only||opts.only===a.id))todo.push([r,a]);
+    for(const r of receipts)for(const a of mnlList(r))if(a.kind==='file'&&a.path&&!_mnlNameOk(r,a)&&(!opts.only||opts.only===a.id))todo.push([r,a]);   // 옛 위치이거나, 설명서/ 아래인데 이름이 지금 제목·날짜·가게와 다르면
     if(todo.length){
       await _dbxEnsureFolder(dir);
       const token=await _dbxToken();
       for(const [r,a] of todo){
-        const ext=_mnlExt(a.path)||_mnlExt(a.fileName)||(_mnlIsPdf(a)?'pdf':'jpg'),base=_mnlFlatBase(r,a);
+        const ext=_mnlExt(a.path)||_mnlExt(a.fileName)||(_mnlIsPdf(a)?'pdf':'jpg'),base=_mnlFlatBase(r,a),wasFlat=_mnlIsFlat(a);
         let moved='',src=a.path,located=false;
         for(let i=1;i<=9&&!moved;i++){
           const to=`${dir}/${base}${i>1?` (${i})`:''}.${ext}`;
@@ -201,14 +208,15 @@ async function mnlMigrateFlat(opts={}){
           }
           if(!t.includes('conflict')){console.warn('mnl migrate',t);res.errors.push(t.slice(0,160));break;}
         }
-        if(moved){await _mnlMutate(r.id,l=>{const x=l.find(y=>y.id===a.id);if(x&&x.path===a.path)x.path=moved;});res.n++;mnlRefresh(r.id);}
+        if(moved){await _mnlMutate(r.id,l=>{const x=l.find(y=>y.id===a.id);if(x&&x.path===a.path)x.path=moved;});if(wasFlat)res.renamed++;else res.n++;mnlRefresh(r.id);}
       }
     }
   }catch(e){console.warn('mnlMigrateFlat',e.message||e);res.errors.push(String(e.message||e));}
   finally{_mnlMigrating=false;}
   if(typeof toast==='function'){
     if(res.n)toast(`설명서 ${res.n}개를 새 위치로 옮겼어요`,{type:'success',duration:4000});
-    else if(opts.verbose&&!res.notFound.length&&!res.errors.length)toast('옮길 파일이 없어요',{type:'success'});
+    if(res.renamed)toast(`설명서 ${res.renamed}개의 파일 이름을 바꿨어요`,{type:'success',duration:4000});
+    if(!res.n&&!res.renamed&&opts.verbose&&!res.notFound.length&&!res.errors.length)toast('옮길 파일이 없어요',{type:'success'});
     if(res.notFound.length&&(opts.verbose||!_mnlWarned)){_mnlWarned=true;toast(`Dropbox에서 설명서 파일을 찾지 못했어요: ${res.notFound[0]}`,{type:'warning',duration:9000});}
     else if(res.errors.length&&(opts.verbose||!_mnlWarned)){_mnlWarned=true;toast(`설명서를 옮기지 못했어요: ${res.errors[0]}`,{type:'error',duration:9000});}
   }
@@ -222,12 +230,12 @@ function mnlKick(){   // 붙인 직후: 파일 올리고 → 동기화(메타 �
 }
 
 // ── 추가
-// 파일 제목 기본값 = ‘<첫 품목> 설명서’(품목이 없으면 가게 이름) — 파일 이름(EDIFICE_687521_KR 같은)은 뜻을 알 수 없고 검색에 안 걸린다. 파일 이름은 fileName에 그대로 남는다.
-function _mnlDefaultTitle(rid,f){
+// 파일 제목 기본값 = ‘설명서(<첫 품목>)’(품목이 없으면 가게 이름) — 파일 이름(EDIFICE_687521_KR 같은)은 뜻을 알 수 없고 검색에 안 걸린다. 파일 이름은 fileName에 그대로 남는다.
+function _mnlDefaultTitle(rid,f){   // 제목 꼴 = ‘설명서(첫 품목)’
   const r=receipts.find(x=>x.id===rid)||{};
   const it=(r.items||[]).map(i=>String(i&&i.name||'').trim()).find(Boolean);
   const base=_mnlSafe(it||r.store||'').slice(0,30);
-  return base?base+' 설명서':(_mnlSafe(f.name.replace(/\.[^.]+$/,''))||'설명서');
+  return base?`설명서(${base})`:(_mnlSafe(f.name.replace(/\.[^.]+$/,''))||'설명서');
 }
 async function mnlAddFiles(rid,files){
   let n=0;
@@ -306,6 +314,7 @@ function mnlSheet(rid,{attId=null,kind=''}={}){
           await _mnlMutate(rid,l=>{l.push({id:_mnlNewId(),kind:k,title:title2,memo,...(k==='link'?{url}:{}),addedAt:nowISO()});});
         }
         mnlRefresh(rid);mnlKick();close();toast('저장했어요',{type:'success'});
+        if(a0&&k==='file'&&a0.path&&typeof dbxIsConnected==='function'&&dbxIsConnected())mnlMigrateFlat({only:a0.id}).catch(e=>console.warn('mnl rename',e.message||e));   // 제목을 고치면 Dropbox 파일 이름도 같이
       }catch(x){err.textContent=x.message;btn.disabled=false;}
     });
   };
