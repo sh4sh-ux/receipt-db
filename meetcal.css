@@ -68,13 +68,13 @@
 @media(max-width:780px){.mcal-vsg{width:100%}.mcal-vsg button{flex:1;padding:6px 0}}
 .mcal-vl .mcal-cal{display:none}
 .mcal-vl .mcal-list{display:block}
-.mcal-li{display:block;width:100%;text-align:left;border-top:1px solid var(--sep);color:inherit;padding:12px 4px;cursor:pointer}
+.mcal-li{display:block;width:100%;text-align:left;border-top:1px solid var(--sep);color:inherit;padding:12px 16px;cursor:pointer} /* 좌우 16px = 아래 날짜 카드(.mcal-dh)의 안여백 → 글자가 카드와 같은 x에서 시작·끝난다 */
 .mcal-li:first-child,.mcal-mh+.mcal-li{border-top:0}
 .mcal-li.sel{background:var(--blue-bg)}
-.mcal-li-d{display:block;font-size:12px;color:var(--label3)}
+.mcal-li-d{display:block;font-size:11px;color:var(--label3)} /* = 카드 날짜(.dpx-rc-date) */
 .mcal-li-r{display:flex;align-items:baseline;gap:10px;margin-top:2px}
-.mcal-li-n{flex:1;min-width:0;font-size:14px;line-height:1.45;white-space:nowrap;overflow:hidden}
-.mcal-li-t{flex:none;font-weight:800;font-size:14.5px;white-space:nowrap}
+.mcal-li-n{flex:1;min-width:0;font-size:13px;color:var(--label3);line-height:1.45;white-space:nowrap;overflow:hidden} /* 참석자 = 카드 참석자(11px)보다 2px 크게·회색 */
+.mcal-li-t{flex:none;font-weight:600;font-size:13px;color:var(--label3);white-space:nowrap} /* 금액 = 카드 금액(.dpx-rc-item-amt)과 같은 크기·굵기, 회색 */
 .mcal-ln{border:0;background:none;font:inherit;color:var(--blue);padding:0 0 0 2px;cursor:pointer;display:inline-flex;align-items:baseline;gap:3px;white-space:nowrap}
 .mcal-ln b{font-weight:500}
 .mcal-ln em{font-style:normal;display:inline-grid;place-items:center;transition:transform .15s}
@@ -84,7 +84,7 @@
 .mcal-li-full:empty{display:none}
 @media(min-width:781px){.mcal .dpx-hist-month-nav{position:relative}.dpx-hist-month-nav>.mcal-vseg{position:absolute;left:0;top:50%;transform:translateY(-50%);margin:0}.dpx-hist-month-nav>.mcal-vseg .mcal-vsg button{padding:6px 14px}}
 /* 연·전체: 월(연) 머리글 = 이름·회수·합계. 금액 오른쪽 끝에 화살표는 두지 않는다 */
-.mcal-mh{display:flex;align-items:baseline;gap:8px;padding:16px 4px 6px;border-bottom:1px solid var(--sep)}
+.mcal-mh{display:flex;align-items:baseline;gap:8px;padding:16px 16px 6px;border-bottom:1px solid var(--sep)}
 .mcal-mh span{font-size:14px;font-weight:700}.mcal-mh em{font-style:normal;font-size:12px;color:var(--label3)}
 .mcal-mh b{margin-left:auto;font-size:13px;font-weight:600;color:var(--blue)}
 .mcal-mh.yr{padding-top:22px}.mcal-mh.yr span{font-size:16px}
