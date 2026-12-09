@@ -16142,17 +16142,30 @@ async function _dbxMerge(remoteData){
       await dbPut('receipts',remote);
       changed++;
     }else{
-      // 같은 ID — updatedAt 최신 것 사용
-      const lt=new Date(local.updatedAt||local.createdAt||0).getTime();
-      const rt=new Date(remote.updatedAt||remote.createdAt||0).getTime();
-      if(rt>lt){
-        // 사진 경로 같은 메타데이터만 최신인 예전 기기가 빈 items를 올려
-        // 이 기기의 상세 품목 전체를 지우지 못하게 한다. 새 품목이 하나라도 있으면 원격본을 존중한다.
-        const safeRemote={...remote};
-        if((!Array.isArray(safeRemote.items)||!safeRemote.items.length)&&Array.isArray(local.items)&&local.items.length)safeRemote.items=local.items;
-        if(!safeRemote.scanPath&&local.scanPath)safeRemote.scanPath=local.scanPath;
-        await dbPut('receipts',safeRemote);changed++;
-      }
+      // 같은 ID — updatedAt 최신 것 사용. 읽기→쓰기는 설명서 경로 갱신(_mnlMutate)과 한 줄로 — 겹치면 방금 옮긴 경로를 옛 값으로 덮는다
+      const _mrg=async()=>{
+        const cur=(await dbGet('receipts',remote.id))||local;
+        const lt=new Date(cur.updatedAt||cur.createdAt||0).getTime();
+        const rt=new Date(remote.updatedAt||remote.createdAt||0).getTime();
+        const mp=typeof mnlMergePaths==='function'?mnlMergePaths:null;
+        if(rt>lt){
+          // 사진 경로 같은 메타데이터만 최신인 예전 기기가 빈 items를 올려
+          // 이 기기의 상세 품목 전체를 지우지 못하게 한다. 새 품목이 하나라도 있으면 원격본을 존중한다.
+          const safeRemote={...remote};
+          if((!Array.isArray(safeRemote.items)||!safeRemote.items.length)&&Array.isArray(cur.items)&&cur.items.length)safeRemote.items=cur.items;
+          if(!safeRemote.scanPath&&cur.scanPath)safeRemote.scanPath=cur.scanPath;
+          // 본문은 원격이 이겨도, 이 기기가 더 나중에 옮긴 설명서 파일 경로는 지킨다(경로만 바뀐 작업은 updatedAt을 올리지 않는다)
+          if(mp&&Array.isArray(safeRemote.manuals))safeRemote.manuals=mp(safeRemote.manuals,cur.manuals).list;
+          await dbPut('receipts',safeRemote);return 1;
+        }
+        // 이 기기 본문이 최신(또는 같음) — 다른 기기가 설명서 파일을 더 나중에 옮겼으면 경로만 받아 온다(updatedAt은 그대로)
+        if(mp&&Array.isArray(cur.manuals)&&Array.isArray(remote.manuals)){
+          const r=mp(cur.manuals,remote.manuals);
+          if(r.changed){cur.manuals=r.list;await dbPut('receipts',cur);return 1;}
+        }
+        return 0;
+      };
+      changed+=await (typeof mnlSerial==='function'?mnlSerial(_mrg):_mrg());
     }
   }
 
