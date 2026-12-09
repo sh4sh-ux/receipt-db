@@ -20,16 +20,34 @@ function _mnlSub(a){
 }
 
 // 최신 영수증 레코드에 manuals만 고쳐 쓴다(네트워크를 기다린 뒤 통째로 덮어쓰지 않도록 — _putScanPath와 같은 이유)
-async function _mnlMutate(rid,fn){
-  const latest=await dbGet('receipts',rid);if(!latest)return null;
-  const list=mnlList(latest).map(a=>({...a}));
-  const out=fn(list)||list;
-  if(out.length)latest.manuals=out;else delete latest.manuals;
-  latest.updatedAt=nowISO();
-  await dbPut('receipts',latest);
-  const m=receipts.find(x=>x.id===rid);
-  if(m){if(latest.manuals)m.manuals=latest.manuals;else delete m.manuals;m.updatedAt=latest.updatedAt;}
-  return latest;
+// opts.quiet = 파일 경로만 바뀐 작업 — 영수증 본문이 아니므로 updatedAt을 올리지 않는다(올리면 다른 기기의 최신 매장명·메모를 머지에서 이긴다).
+// 경로가 바뀐 첨부에는 pathAt을 적어, 머지 때 어느 쪽 경로가 더 새것인지 가린다(mnlMergePaths).
+let _mnlChain=Promise.resolve();
+function mnlSerial(fn){const p=_mnlChain.then(fn,fn);_mnlChain=p.catch(()=>{});return p;}   // 레코드 읽기→쓰기를 한 줄로 — 동기화 머지와 겹쳐 서로 덮지 않게
+function mnlMergePaths(base,other){
+  const out=(base||[]).map(a=>({...a}));let changed=false;
+  for(const a of out){
+    const o=(other||[]).find(x=>x.id===a.id);
+    if(a.kind!=='file'||!o||!o.path)continue;
+    const newer=(o.pathAt||'')>(a.pathAt||'');
+    if(o.path!==a.path&&(newer||!a.path)){a.path=o.path;if(o.pathAt)a.pathAt=o.pathAt;else delete a.pathAt;changed=true;}
+    else if(o.path===a.path&&newer){a.pathAt=o.pathAt;changed=true;}   // 경로는 같아도 더 새 시각이면 시각을 받는다(늦게 온 옛 경로가 되돌리지 못하게)
+  }
+  return {list:out,changed};
+}
+function _mnlMutate(rid,fn,opts={}){
+  return mnlSerial(async()=>{
+    const latest=await dbGet('receipts',rid);if(!latest)return null;
+    const before=mnlList(latest),list=before.map(a=>({...a}));
+    const out=fn(list)||list;
+    for(const a of out){const b=before.find(x=>x.id===a.id);if(b&&(b.path||'')!==(a.path||''))a.pathAt=nowISO();}
+    if(out.length)latest.manuals=out;else delete latest.manuals;
+    if(!opts.quiet)latest.updatedAt=nowISO();
+    await dbPut('receipts',latest);
+    const m=receipts.find(x=>x.id===rid);
+    if(m){if(latest.manuals)m.manuals=latest.manuals;else delete m.manuals;m.updatedAt=latest.updatedAt;}
+    return latest;
+  });
 }
 
 // ── 상세 '설명서' 칸
@@ -104,7 +122,7 @@ async function _mnlBlob(a){
       if(!found)return null;
       r=await get(found);if(!r.ok)return null;
       const owner=receipts.find(x=>mnlList(x).some(y=>y.id===a.id));
-      if(owner)await _mnlMutate(owner.id,l=>{const x=l.find(y=>y.id===a.id);if(x&&x.path===a.path)x.path=found;});
+      if(owner)await _mnlMutate(owner.id,l=>{const x=l.find(y=>y.id===a.id);if(x&&x.path===a.path)x.path=found;},{quiet:true});
     }
     const blob=new Blob([await r.arrayBuffer()],{type:a.mime||'application/octet-stream'});
     await dbPut('manuals',{id:a.id,blob,mime:a.mime||''});
@@ -163,7 +181,7 @@ async function mnlUploadPending(){
         if(a.kind!=='file'||a.path)continue;
         const rec=await dbGet('manuals',a.id);if(!rec||!rec.blob)continue;
         const path=await _mnlUploadOne(r,a,rec.blob);
-        if(path){await _mnlMutate(r.id,l=>{const x=l.find(y=>y.id===a.id);if(x)x.path=path;});n++;mnlRefresh(r.id);}
+        if(path){await _mnlMutate(r.id,l=>{const x=l.find(y=>y.id===a.id);if(x)x.path=path;},{quiet:true});n++;mnlRefresh(r.id);}
       }
     }
   }catch(e){console.warn('mnlUploadPending',e.message||e);}
@@ -208,7 +226,7 @@ async function mnlMigrateFlat(opts={}){
           }
           if(!t.includes('conflict')){console.warn('mnl migrate',t);res.errors.push(t.slice(0,160));break;}
         }
-        if(moved){await _mnlMutate(r.id,l=>{const x=l.find(y=>y.id===a.id);if(x&&x.path===a.path)x.path=moved;});if(wasFlat)res.renamed++;else res.n++;mnlRefresh(r.id);}
+        if(moved){await _mnlMutate(r.id,l=>{const x=l.find(y=>y.id===a.id);if(x&&x.path===a.path)x.path=moved;},{quiet:true});if(wasFlat)res.renamed++;else res.n++;mnlRefresh(r.id);}
       }
     }
   }catch(e){console.warn('mnlMigrateFlat',e.message||e);res.errors.push(String(e.message||e));}
