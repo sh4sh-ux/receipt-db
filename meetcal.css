@@ -101,7 +101,17 @@
 /* 합계는 날짜 줄 오른쪽(PC·폰 공통) */
 .mcal-dh{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;column-gap:10px}
 .mcal-pr{display:contents}
-.mcal-dh .dpx-rc-date{grid-column:1;grid-row:1;margin-bottom:6px}
+.mcal-hl{grid-column:1;grid-row:1;display:flex;align-items:center;margin-bottom:6px;min-width:0}
+.mcal-hl .dpx-rc-date{margin-bottom:0}
+.mcal-fold{display:inline-flex;align-items:center;justify-content:center;width:32px;height:28px;margin:-6px 0 -6px 2px;border:0;border-radius:14px;background:none;color:var(--label3);cursor:pointer;flex:none;-webkit-tap-highlight-color:transparent}
+.mcal-fold svg{width:11px;height:11px}
+@media(hover:hover){.mcal-fold:hover{background:var(--fill);color:var(--label2)}}
+.mcal-ft{display:none;border-top:1px solid var(--sep)}
+.mcal-ft.show{display:block}
+.mcal-ft button{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;height:46px;border:0;background:none;color:var(--label2);font:inherit;font-size:12.5px;font-weight:600;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.mcal-ft button svg{width:10px;height:10px}
+@media(hover:hover){.mcal-ft button:hover{background:var(--fill)}}
+@media(max-width:780px){.mcal-ft button{height:48px}}
 .mcal-pr .dpx-rc-total{grid-column:2;grid-row:1;margin-bottom:6px}
 /* 폰 목록 보기: 월 이동 줄만 헤더 바로 아래에 고정(top:-18px = 스크롤 영역 .main-body의 위쪽 안여백 18px — sticky는 안여백 안쪽에서 붙으므로 상쇄)(검색칸·[달력|목록]은 스크롤과 함께 올라감). 붙으면(.stuck) 줄 높이·버튼을 줄인다. 달력 보기는 고정 없음 */
 .mcal-sent{height:0}

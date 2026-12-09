@@ -126,6 +126,33 @@ const ok=(name,cond,extra)=>{if(!cond)fails.push(name+(extra?` (${extra})`:''));
         const pq=await p.evaluate(()=>({on:_mcalOn,filt:[..._MCAL.filt],sel:document.querySelector('.pl-row[data-person="이영환"]').classList.contains('sel')}));
         ok(tag+'PC: 같은 이름 다시 누르면 거르기 해제',pq.on&&pq.filt.length===0&&!pq.sel,JSON.stringify(pq));
       }
+      { // 날짜 옆 채운 삼각형 = 카드 전체 펼치기/접기, 줄을 펼치면 맨 아래에 구분선 + ▲ 전체 접기(누르면 접고 카드 머리가 가려졌으면 머리가 보이게)
+        const st=()=>p.evaluate(()=>{const c=document.querySelector('#mcalPanel .mcal-dc'),f=c.querySelector('.mcal-fold'),ft=c.querySelector('.mcal-ft');
+          return {open:c.querySelectorAll('.dpx-rc-receipt-wrap.dpx-open').length,rows:c.querySelectorAll('.dpx-rc-item-row').length,label:f?f.getAttribute('aria-label'):null,tri:f?!!f.querySelector('svg path'):false,txt:f?f.textContent.trim():null,
+            ft:!!ft&&getComputedStyle(ft).display!=='none',ftTop:ft?getComputedStyle(ft).borderTopWidth:null,ftTxt:ft?ft.textContent.trim():null,ftH:ft&&ft.getBoundingClientRect().height};});
+        const s0=await st();
+        ok(tag+'날짜 옆 채운 삼각형(글자 없음)·처음엔 전체 펼치기·하단 줄 없음',s0.open===0&&s0.rows===3&&s0.label==='전체 펼치기'&&s0.tri&&s0.txt===''&&!s0.ft,JSON.stringify(s0));
+        await p.click('#mcalPanel .mcal-fold');await p.waitForTimeout(200);
+        const s1=await st();
+        ok(tag+'삼각형을 누르면 3줄 모두 펼침·삼각형은 전체 접기로·하단에 구분선+▲ 전체 접기',s1.open===3&&s1.label==='전체 접기'&&s1.ft&&s1.ftTop==='1px'&&s1.ftTxt==='전체 접기',JSON.stringify(s1));
+        ok(tag+'하단 줄 높이(PC 46 · 폰 48)',Math.abs(s1.ftH-(w>780?46:48))<=1,String(s1.ftH));
+        await p.click('#mcalPanel .mcal-fold');await p.waitForTimeout(200);
+        const s2=await st();
+        ok(tag+'다시 누르면 모두 접힘·하단 줄 사라짐',s2.open===0&&s2.label==='전체 펼치기'&&!s2.ft,JSON.stringify(s2));
+        await p.click('#mcalPanel .dpx-rc-item-row >> nth=1');await p.waitForTimeout(200);
+        const s3=await st();
+        ok(tag+'줄 하나만 펼쳐도 하단 전체 접기가 나오고 삼각형은 전체 펼치기 그대로',s3.open===1&&s3.ft&&s3.label==='전체 펼치기',JSON.stringify(s3));
+        await p.click('#mcalPanel .mcal-fold');await p.waitForTimeout(200);   // 접힌 줄이 있으니 전체 펼치기
+        ok(tag+'일부만 펼쳐진 상태에서 삼각형 = 나머지까지 전체 펼치기',(await st()).open===3);
+        // 하단에서 접으면 카드 머리가 화면 밖이었을 때만 머리가 보이게 올린다
+        await p.setViewportSize({width:w,height:520});await p.waitForTimeout(250);
+        await p.evaluate(()=>{const sc=_mcalScroller();sc.scrollTop=sc.scrollHeight});await p.waitForTimeout(250);
+        const pre=await p.evaluate(()=>{const sc=_mcalScroller(),c=document.querySelector('#mcalPanel .mcal-dc');return {cardTop:Math.round(c.getBoundingClientRect().top-sc.getBoundingClientRect().top)};});
+        await p.click('#mcalPanel .mcal-ft button');await p.waitForTimeout(1100);
+        const post=await p.evaluate(()=>{const sc=_mcalScroller(),c=document.querySelector('#mcalPanel .mcal-dc');return {cardTop:Math.round(c.getBoundingClientRect().top-sc.getBoundingClientRect().top),open:c.querySelectorAll('.dpx-rc-receipt-wrap.dpx-open').length};});
+        ok(tag+'하단 전체 접기: 모두 접히고 카드 머리가 화면 안에 보임',post.open===0&&post.cardTop>=-2,JSON.stringify([pre,post]));
+        await p.setViewportSize({width:w,height:h});await p.waitForTimeout(200);
+      }
       ok(tag+'4일 합계 = 1,003,000원',panel.tot==='1,003,000원',panel.tot);
       ok(tag+'4일 3줄: 결제 알약 오른쪽에 시간(차수 없음)·자정 넘김 날짜·줄마다 참석자',panel.rows.length===3&&/늘푸른정육식당조상현 결제20:33조상현, 이영환110,000원/.test(panel.rows[0])&&/축제 노래연습장조상현 결제\d+\/5 05:41조상현, 이영환850,000원/.test(panel.rows[2])&&!/차/.test(panel.rows.join('')),JSON.stringify(panel.rows));
       // 같은 날짜를 다시 누르면 월 요약으로
