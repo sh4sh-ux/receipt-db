@@ -167,15 +167,36 @@ function fakeDropbox(){
                      {id:'mg_d',kind:'file',title:'없음',fileName:'d.pdf',mime:'application/pdf',size:3,path:D,addedAt:nowISO()},
                      {id:'mg_e',kind:'link',title:'링크',url:'https://x.com',addedAt:nowISO()}]});
           await loadAll();},[ym,A,B,C,D]);
-        const n1=await p.evaluate(()=>mnlMigrateFlat());
+        const n1=(await p.evaluate(()=>mnlMigrateFlat())).n;
         const mg=await p.evaluate(async()=>Object.fromEntries((await dbGet('receipts','rec_mig')).manuals.map(a=>[a.id,a.path||''])));
         const D2=`${R}/설명서/${ym}-08 코스트코 하남점 - EDIFICE 조립 설명서`;
         ok(tag+'옮기기: 옛 위치 파일 2개를 설명서/ 바로 아래 새 이름으로(같은 이름은 (2))',n1===2&&mg.mg_a===D2+'.pdf'&&mg.mg_b===D2+' (2).pdf',JSON.stringify([n1,mg]));
         ok(tag+'옮기기: 내용 그대로·옛 위치는 비고 새 위치에 있음',fd.files.get(mg.mg_a)+''==='AAA'&&fd.files.get(mg.mg_b)+''==='BBB'&&!fd.files.has(A)&&!fd.files.has(B),[...fd.files.keys()].join(' | '));
         ok(tag+'옮기기: 이미 평평한 것·없는 파일의 경로는 그대로',mg.mg_c===C&&mg.mg_d===D&&fd.files.has(C),JSON.stringify(mg));
         ok(tag+'옮기기: 파일 수 그대로(복사·삭제·덮어쓰기 없음)',fd.files.size===before&&fd.log.deletes===0&&fd.log.overwrites===0&&fd.log.renames.length===2,`${fd.files.size}/${before}/${JSON.stringify(fd.log.renames.length)}`);
-        const n2=await p.evaluate(()=>mnlMigrateFlat());
+        const n2=(await p.evaluate(()=>mnlMigrateFlat())).n;
         ok(tag+'옮기기: 두 번째는 할 일 없음(이미 끝난 것은 다시 안 건드림)',n2===0&&fd.log.renames.length===2,String(n2));
+      }
+      { // 설명서 창: 옛 위치면 안내 + [지금 옮기기](동기화를 기다리지 않고 결과·실패 사유를 바로 보여 줌)
+        const R='/07_Apps/영수증(RECEIPT-DB)';
+        fd.files.set(R+'/설명서/2026-12-0y 코스트코 하남점/solo.pdf',Buffer.from('SOLO'));
+        await p.evaluate(async ([ym,R])=>{const r=await dbGet('receipts','rec_mig');
+          r.manuals=[...r.manuals.filter(a=>!['mg_s','mg_x'].includes(a.id)),
+            {id:'mg_s',kind:'file',title:'단독 설명서',fileName:'solo.pdf',mime:'application/pdf',size:4,path:R+'/설명서/2026-12-0y 코스트코 하남점/solo.pdf',addedAt:nowISO()},
+            {id:'mg_x',kind:'file',title:'없는 설명서',fileName:'x.pdf',mime:'application/pdf',size:4,path:R+'/메뉴얼/없는.pdf',addedAt:nowISO()}];
+          await dbPut('receipts',r);await loadAll();},[ym,R]);
+        await p.evaluate(()=>mnlSheet('rec_mig',{attId:'mg_s'}));await p.waitForSelector('.mnl-sheet [data-move]');
+        ok(tag+'옛 위치 파일의 설명서 창에 안내와 [지금 옮기기]',/옛 폴더에 있어요/.test(await p.locator('.mnl-old').innerText()));
+        await p.click('.mnl-sheet [data-move]');await p.waitForTimeout(700);
+        const mp=await p.evaluate(async()=>(await dbGet('receipts','rec_mig')).manuals.find(a=>a.id==='mg_s').path);
+        ok(tag+'[지금 옮기기]: 설명서/ 바로 아래 새 이름으로 옮기고 경로를 고침',mp===`${R}/설명서/${ym}-08 코스트코 하남점 - 단독 설명서.pdf`&&fd.files.get(mp)+''==='SOLO'&&!fd.files.has(R+'/설명서/2026-12-0y 코스트코 하남점/solo.pdf'),mp);
+        await p.waitForTimeout(300);
+        ok(tag+'옮긴 뒤 다시 연 창에는 안내가 없음',await p.locator('.mnl-sheet .mnl-old').count()===0);
+        await p.keyboard.press('Escape');await p.waitForTimeout(250);
+        await p.evaluate(()=>mnlSheet('rec_mig',{attId:'mg_x'}));await p.waitForSelector('.mnl-sheet [data-move]');
+        await p.click('.mnl-sheet [data-move]');await p.waitForTimeout(600);
+        ok(tag+'파일이 Dropbox에 없으면 그 사유를 알림으로 보여 주고 경로는 그대로',/찾지 못했어요/.test(await p.locator('.toast-container, #toastContainer, .toast').allInnerTexts().then(a=>a.join(' ')))&&await p.evaluate(async()=>(await dbGet('receipts','rec_mig')).manuals.find(a=>a.id==='mg_x').path)===R+'/메뉴얼/없는.pdf');
+        await p.keyboard.press('Escape');await p.waitForTimeout(250);
       }
       // 삭제 = 메타 제거 + Dropbox 정리 보관함으로 이동(지우기 호출 없음)
       await p.evaluate(async()=>{ // 파일 줄이 있는 상태로 되돌림
