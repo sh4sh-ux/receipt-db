@@ -22,7 +22,8 @@
 .mcal-c.out{cursor:default}.mcal-c.out .mcal-n{opacity:.4}
 .mcal-c.pc{min-height:88px;align-items:stretch;border-left:1px solid var(--sep);padding:5px 6px 5px 5px}
 .mcal-c.pc:nth-child(7n+1){border-left:0;padding-left:6px}
-.mcal-c.sel{background:var(--blue-bg)}
+.mcal-c.sel{background:color-mix(in srgb,var(--fill) 55%,transparent)} /* 선택한 날짜 칸 = 목록의 선택 줄과 같은 회색 계열이되 더 옅게 */
+.mcal-c.sel:not(.today):not(.sun):not(.sat) .mcal-n{color:var(--label)} /* 배경이 옅어진 만큼 날짜 글자는 기본 글자색(진하게) */
 .mcal-n{font-size:13px;font-weight:400}
 .mcal-c.sun .mcal-n{color:var(--red)}.mcal-c.sat .mcal-n{color:var(--blue)}
 .mcal-c.pc .mcal-n{align-self:flex-start;font-size:12.5px}
