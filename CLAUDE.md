@@ -25,7 +25,7 @@
 - `icons/` — PWA 아이콘(`icon-192/512.png`, `apple-touch-icon.png`) + 카테고리 `icons/categories/*.svg` 16종
 - `scripts/check_app.py` — 릴리스 검사(버전·README·`CACHE_NAME` 일치, 오프라인 파일·아이콘, **Dropbox 삭제·덮어쓰기 금지 규칙**). **push 전에 실행**
 - `scripts/check_*.cjs` — Playwright·Node 검사(배포 버튼은 `check_app.py`만 돌리므로 **push 전에 직접 돌릴 것**). 크롬 경로는 `CHROMIUM_PATH` 또는 `/usr/bin/chromium`, `NODE_PATH`에 playwright 위치. 서비스워커가 열린 화면을 새로고침하면 검사 상태가 사라지므로 새 검사는 `serviceWorkers:'block'`으로 컨텍스트를 만든다(`check_service_worker_update`만 허용).
-  `check_prepaid`(선불권 계산) · `check_duplicate_photo`(복사본 사진) · `check_detail_item_reorder`(품목 순서) · `check_detail_draft_total`(상세 합계) · `check_period_layout`(월 탐색·범례) · `check_date_picker`(날짜·시간 선택기 — 마지막 단계가 옆 폴더의 더치페이 앱 `../dutch-pay`를 필요로 함) · `check_service_worker_update`(자동 갱신·입력 중 보류) · `check_today_date`(한국 시간 새벽 오늘 날짜) · `check_person_summary`(사람 탭 요약 — 월 이동·범위 칩·카드/표 펼침·기존 창 연결) · `check_search_spec`(검색 규격별 단가·띄어쓰기 검색) · `check_manual`(설명서 — 가짜 Dropbox·DB 업그레이드·검색·칩) · `check_meeting_calendar`(만남 달력 — 칩 진입·만난 날·날짜 목록·이름 접힘/펼침·사람 거르기·사람 탭 횟수 일치)
+  `check_prepaid`(선불권 계산) · `check_duplicate_photo`(복사본 사진) · `check_detail_item_reorder`(품목 순서) · `check_detail_draft_total`(상세 합계) · `check_period_layout`(월 탐색·범례) · `check_date_picker`(날짜·시간 선택기 — 마지막 단계가 옆 폴더의 더치페이 앱 `../dutch-pay`를 필요로 함) · `check_service_worker_update`(자동 갱신·입력 중 보류) · `check_today_date`(한국 시간 새벽 오늘 날짜) · `check_person_summary`(사람 탭 요약 — 월 이동·범위 칩·카드/표 펼침·기존 창 연결) · `check_search_spec`(검색 규격별 단가·띄어쓰기 검색) · `check_manual`(설명서 — 가짜 Dropbox·DB 업그레이드·검색·칩) · `check_manual_sync`(설명서 경로 × 동기화 머지 — 가짜 기기 A·B·C) · `check_meeting_calendar`(만남 달력 — 칩 진입·만난 날·날짜 목록·이름 접힘/펼침·사람 거르기·사람 탭 횟수 일치)
 - `scripts/receipt_png_to_receipt_db.py` — PNG/JPG 영수증 스크린샷 자동 등록 (맥에서 실행)
 - `scripts/extract_category_svgs.py` — 이전 Illustrator SVG 정리 도구. 확인 적용된 숙박 자산은 덮어쓰지 않도록 제외
 - `.github/workflows/deploy.yml` — **'영수증 배포' 버튼**(workflow_dispatch). 사용자가 GitHub → Actions → 영수증 배포 → Run workflow로 직접 배포한다(검사 후 작업 브랜치를 main에 fast-forward). 일회성 패치 3개는 삭제(v4.57 이후)
@@ -373,7 +373,8 @@ P오플레 클래식 플레인 1+1 680.0g | 1 | 3,980 | 3,980
 - 저장 경로 규칙: 상세 저장은 `_dbNow.manuals`를 보존(그 사이 다른 기기가 늘린 것 포함), 복사본(`_duplicateReceipt`)은 `manuals`를 가져가지 않는다. 변경은 `_mnlMutate`로 최신 레코드에만 쓴다(`_putScanPath`와 같은 이유).
 - 목록: `_cardHtml`의 클립 배지, 검색 `mnlMatch`(제목·메모·파일 이름·주소, ‘설명서’·‘매뉴얼’·‘메뉴얼’·‘첨부’면 붙인 영수증 전부) + `.mnl-hit`(검색 중 설명서이 붙은 영수증마다 `설명서 · 제목 외 N개`를 항상 표시, v6.16). 파일 제목 기본값 = `설명서(<첫 품목>)`(`_mnlDefaultTitle`, 파일 이름은 `fileName`에만), 내역 칩 `data-photo-filter="manual"`.
 - 보류: ‘번역 요청 복사’(ChatGPT 등에 붙여 번역을 받아 메모에 붙이는 방식 — 외부 API 금지 원칙), 첨부 공유. 실기기(iOS PWA)에서 PDF 열기(`window.open('')` 먼저 열기)는 확인 필요.
-- 검사: `check_manual.cjs`(가짜 Dropbox).
+- ⚠️ **경로만 바뀐 작업은 `updatedAt`을 올리지 않는다**(v6.28): `_mnlMutate(..., {quiet:true})` + 첨부 `pathAt`. 머지(`_dbxMerge`)는 본문과 경로를 따로 맞추고(`mnlMergePaths`) 읽기→쓰기를 `mnlSerial`로 직렬화한다. 파일 이동·이름 바꾸기 코드는 이 규칙을 지킬 것.
+- 검사: `check_manual.cjs`(가짜 Dropbox)·`check_manual_sync.cjs`(두 기기 머지).
 
 ## ⚠️ 숫자 규칙 (v3.84~ · Dutch Pay와 동일 — 매번 다시 묻지 않도록 고정)
 - **표기는 `fmtMoney(n)` 하나로**: `Math.round(n).toLocaleString('ko-KR')`(Dutch Pay `fmt`와 동일 — 천 단위 쉼표, 음수는 `-1,000`). 금액 뒤 `원`은 숫자와 붙여 쓴다(`12,000원`).
@@ -532,7 +533,7 @@ v2.32까지는 감시 폴더를 아예 분리해 두었지만(맥=`01_Personal/�
 - 문장 속 이름 뒤 조사(이/가·과/와)는 **`_psnJosa(이름,'이','가')`로 붙인다**(받침 기준) — '이'로 고정하지 말 것(v4.40, '어머니이 …').
 
 ## 현재 상태 (2026-10-29 기준)
-- **버전 `v6.27`**. GitHub `sh4sh-ux/receipt-db`(GitHub Pages 배포). v4.64~는 Claude Code 웹 세션, v4.85~v5.28(PR #120~#163)은 Codex가 작업했다 — 두 곳에서 번갈아 작업하므로 **시작할 때 `git fetch` 후 `origin/main`을 기준으로** 브랜치를 맞출 것(브랜치가 낡아 있었다).
+- **버전 `v6.28`**. GitHub `sh4sh-ux/receipt-db`(GitHub Pages 배포). v4.64~는 Claude Code 웹 세션, v4.85~v5.28(PR #120~#163)은 Codex가 작업했다 — 두 곳에서 번갈아 작업하므로 **시작할 때 `git fetch` 후 `origin/main`을 기준으로** 브랜치를 맞출 것(브랜치가 낡아 있었다).
 - 데이터: 실데이터 백업 기준(2026-09-27 점검) 영수증 151건(2025-03 ~ 2026-09), 사진 142장, 선불권 사용. 3,000건 가상 데이터에서도 목록 0.01초·검색 0.1초·사람 화면 0.4초(데스크탑).
 
 ### 작업 흐름 (Claude Code 웹 세션)
