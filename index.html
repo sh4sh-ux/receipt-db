@@ -59,7 +59,7 @@
 // 설치형 앱은 온라인에서 항상 최신 문서를 먼저 받고, 연결이 끊긴 경우에만
 // 버전별 앱 셸 캐시로 되돌아간다. 새 워커가 활성화되면 열린 옛 문서를 한 번만 자동 갱신한다.
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'||location.hostname==='127.0.0.1')){
-  const _swVersion='v6.31';
+  const _swVersion='v6.32';
   let _swRegistration=null,_swReloading=false;
   const _checkAppUpdate=async()=>{
     try{
@@ -3817,6 +3817,31 @@ body.picker-modal-open{overscroll-behavior:none;}
             </div>
           </div>
 
+          <div class="setting-card" id="gbxCard">
+            <h3>Google Drive 백업</h3>
+            <p id="gbxDesc">구글 계정으로 로그인하면 영수증과 사진을 <b>내 Google Drive의 앱 전용 공간</b>에 백업합니다. 다른 사람은 볼 수 없고, 휴대폰을 바꿔도 복원할 수 있어요.</p>
+            <div class="setting-btn-row" id="gbxOff">
+              <button class="primary" id="gbxConnectBtn">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>
+                Google Drive 연결
+              </button>
+            </div>
+            <div id="gbxOn" style="display:none;">
+              <p id="gbxStatus" style="margin-bottom:10px;"></p>
+              <div class="setting-btn-row">
+                <button class="primary" id="gbxBackupBtn">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                  지금 백업
+                </button>
+                <button id="gbxRestoreBtn">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                  Drive에서 복원
+                </button>
+                <button class="danger" id="gbxDisconnectBtn">연결 해제</button>
+              </div>
+            </div>
+          </div>
+
           <div class="setting-card">
             <h3>JSON 백업 내보내기</h3>
             <p>모든 영수증과 사진을 하나의 JSON 파일로 내려받습니다. 안전한 곳(Dropbox·iCloud·외장 디스크)에 보관하세요.</p>
@@ -4908,7 +4933,7 @@ body.picker-modal-open{overscroll-behavior:none;}
 //   ⑧ 분담 칩 여백. ⑨ 참석 내역 인원/분담금 우측정렬. ⑩ 전역 tabular-nums(더치페이식 숫자·콤마 정렬).
 // v3.35 — 사람별 분담 정확도: 한턱(treat)·깍두기(splitExclude/제외) + '참석자별 분담'→'사람별 분담'(적응형
 //   부제) + 이름 클릭→인물 검색. 계산은 _receiptShare/_participantSplit 단일 진실원으로 통일.
-const APP_VERSION='v6.31';
+const APP_VERSION='v6.32';
 
 const _desktopPickerMq=window.matchMedia('(hover:hover) and (pointer:fine)');
 const THEME_STORAGE_KEY='receiptDbTheme';
@@ -7369,7 +7394,7 @@ function switchTab(name){
     _qcCtxPerson=_qcCtxNext||null;_qcCtxNext=null; // 다른 경로(레일 '추가' 등)로 오면 context 없음
     if(typeof _qcRenderPeople==='function')_qcRenderPeople();
   }
-  if(name==='settings'){renderDbxSettings();}
+  if(name==='settings'){renderDbxSettings();if(typeof gbxOnSettings==='function')gbxOnSettings();}
   if(name==='prepaid'){renderPrepaid();renderSide();}
   else if(_ppChromeWasOn){_ppChromeWasOn=false;renderSide();}
 }
@@ -14183,31 +14208,37 @@ function exportCsv(){
 }
 document.getElementById('exportCsvBtn').addEventListener('click',exportCsv);
 
+// 전체 백업 묶음(JSON 파일·Google Drive 공통)
+async function _buildFullBackup(){
+  const recs=await dbAll('receipts');
+  const imgs=await dbAll('images');
+  const imgsOut=[];
+  for(const im of imgs){
+    try{
+      const b64=await imageRecordToBase64(im);
+      if(b64)imgsOut.push({id:im.id,mime:im.mime||'image/jpeg',data:b64,contentHash:im.contentHash||''});
+      else console.warn('이미지 백업 건너뜀: 데이터 없음',im.id);
+    }catch(e){console.warn('이미지 백업 건너뜀:',im.id,e);}
+  }
+  const payload={
+    app:'receipt-db',
+    appVersion:APP_VERSION,
+    version:2,            // 백업 포맷 버전 (앱 버전과 다름)
+    exportedAt:nowISO(),
+    receipts:recs,
+    images:imgsOut,
+    storeCatMap,          // 카테고리 학습 사전
+    relationGroups,
+    prepaidRecords:await ppExport(),
+    subRecords:await sbExport(),
+    advRecords:await advExport(),
+  };
+  return {payload,recs,imgsOut};
+}
+
 document.getElementById('exportBtn').addEventListener('click',async()=>{
   try{
-    const recs=await dbAll('receipts');
-    const imgs=await dbAll('images');
-    const imgsOut=[];
-    for(const im of imgs){
-      try{
-        const b64=await imageRecordToBase64(im);
-        if(b64)imgsOut.push({id:im.id,mime:im.mime||'image/jpeg',data:b64,contentHash:im.contentHash||''});
-        else console.warn('이미지 백업 건너뜀: 데이터 없음',im.id);
-      }catch(e){console.warn('이미지 백업 건너뜀:',im.id,e);}
-    }
-    const payload={
-      app:'receipt-db',
-      appVersion:APP_VERSION,
-      version:2,            // 백업 포맷 버전 (앱 버전과 다름)
-      exportedAt:nowISO(),
-      receipts:recs,
-      images:imgsOut,
-      storeCatMap,          // 카테고리 학습 사전
-      relationGroups,
-      prepaidRecords:await ppExport(),
-      subRecords:await sbExport(),
-      advRecords:await advExport(),
-    };
+    const {payload,recs,imgsOut}=await _buildFullBackup();
     const json=JSON.stringify(payload,null,2);
     const blob=new Blob([json],{type:'application/json'});
     const url=URL.createObjectURL(blob);
@@ -14223,6 +14254,31 @@ document.getElementById('exportBtn').addEventListener('click',async()=>{
   }
 });
 
+// 백업 묶음 복원 — 같은 ID는 덮어쓰고 나머지는 합친다(JSON 파일·Google Drive 공통)
+async function _applyFullBackup(data){
+  let added=0,imgN=0;
+  for(const r of data.receipts){
+    await dbPut('receipts',r);added++;
+  }
+  if(Array.isArray(data.images)){
+    for(const im of data.images){
+      try{
+        const blob=await base64ToBlob(im.data);
+        const contentHash=im.contentHash||await _photoContentHash(blob);
+        await dbPut('images',{id:im.id,blob,mime:im.mime||'image/jpeg',contentHash});imgN++;
+      }catch(e){console.warn('이미지 복원 건너뜀:',im.id,e);}
+    }
+  }
+  // 카테고리 학습 사전도 복원 (있으면 머지, 없으면 그대로)
+  if(data.storeCatMap&&typeof data.storeCatMap==='object'){
+    storeCatMap={...storeCatMap,...data.storeCatMap};
+    await saveStoreCatMap();
+  }
+  await _mergeRelationGroups(data.relationGroups);
+  await ppMerge(data.prepaidRecords);await sbMerge(data.subRecords);await advMerge(data.advRecords);
+  return {added,imgN};
+}
+
 document.getElementById('importBtn').addEventListener('click',()=>document.getElementById('importInp').click());
 document.getElementById('importInp').addEventListener('change',async e=>{
   const f=e.target.files&&e.target.files[0];
@@ -14234,26 +14290,7 @@ document.getElementById('importInp').addEventListener('change',async e=>{
     const data=checked.data;
     const skipped=_importSkippedLabel(checked);
     if(!confirm(`백업 파일에서 ${data.receipts.length}건의 영수증을 복원할까요?\n같은 ID는 덮어쓰여요.${skipped?'\n\n'+skipped:''}`))return;
-    let added=0,imgN=0;
-    for(const r of data.receipts){
-      await dbPut('receipts',r);added++;
-    }
-    if(Array.isArray(data.images)){
-      for(const im of data.images){
-        try{
-          const blob=await base64ToBlob(im.data);
-          const contentHash=im.contentHash||await _photoContentHash(blob);
-          await dbPut('images',{id:im.id,blob,mime:im.mime||'image/jpeg',contentHash});imgN++;
-        }catch(e){console.warn('이미지 복원 건너뜀:',im.id,e);}
-      }
-    }
-    // 카테고리 학습 사전도 복원 (있으면 머지, 없으면 그대로)
-    if(data.storeCatMap&&typeof data.storeCatMap==='object'){
-      storeCatMap={...storeCatMap,...data.storeCatMap};
-      await saveStoreCatMap();
-    }
-    await _mergeRelationGroups(data.relationGroups);
-    await ppMerge(data.prepaidRecords);await sbMerge(data.subRecords);await advMerge(data.advRecords);
+    const {added,imgN}=await _applyFullBackup(data);
     toast(`복원 완료 — ${added}건, 사진 ${imgN}장${skipped?' · '+skipped:''}`,{type:'success',duration:skipped?5200:3000});
     await loadAll();renderDetail();
   }catch(err){
@@ -14263,6 +14300,149 @@ document.getElementById('importInp').addEventListener('change',async e=>{
     e.target.value='';
   }
 });
+
+// ══════════ Google Drive 백업 (각자 자기 Drive의 앱 전용 숨김 폴더) ══════════
+// 더치페이 gbx 모듈과 같은 방식: Google Identity Services 토큰(비밀키 없음) + drive.appdata 스코프.
+// ⚠️ Client ID는 더치페이와 같은 Google Cloud 프로젝트 것을 쓴다(승인된 JS 원본 https://sh4sh-ux.github.io 하나로 두 앱 모두 동작).
+//    같은 프로젝트라 appDataFolder도 더치페이와 공유한다 → 파일 이름이 겹치지 않게 'receipt-db-backup.json'.
+// 사진이 들어가 5MB를 넘을 수 있으므로 업로드는 재개 가능(resumable) 방식만 쓴다.
+const GBX_CLIENT_ID='394202263736-mvc8heedurtlplf6rbhfhb6uufm7vot0.apps.googleusercontent.com';
+const GBX_SCOPE='https://www.googleapis.com/auth/drive.appdata';
+const GBX_FILE_NAME='receipt-db-backup.json';
+const GBX_TOKEN='gbx_token',GBX_EXPIRY='gbx_expiry',GBX_CONNECTED='gbx_connected',GBX_LASTBK='gbx_lastbackup';
+let _gbxBusy=false,_gbxGisPromise=null,_gbxTokenClient=null,_gbxTokenResolve=null,_gbxTokenReject=null;
+function _gbxLs(k,v){try{if(v===undefined)return localStorage.getItem(k);if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v);}catch(e){return null;}}
+function gbxIsConnected(){return _gbxLs(GBX_CONNECTED)==='1';}
+function _gbxCachedToken(){const t=_gbxLs(GBX_TOKEN),e=parseInt(_gbxLs(GBX_EXPIRY)||'0',10);return (t&&e&&Date.now()<e)?t:null;}
+function _gbxLastText(){
+  const t=parseInt(_gbxLs(GBX_LASTBK)||'0',10);if(!t)return '아직 백업하지 않았어요.';
+  const m=Math.floor((Date.now()-t)/60000),h=Math.floor(m/60),d=Math.floor(h/24);
+  return '마지막 백업 '+(d>0?d+'일 전':h>0?h+'시간 전':m>0?m+'분 전':'방금');
+}
+function gbxRenderCard(){
+  const on=gbxIsConnected();
+  const off=document.getElementById('gbxOff'),onEl=document.getElementById('gbxOn'),st=document.getElementById('gbxStatus');
+  if(!off||!onEl)return;
+  off.style.display=on?'none':'';onEl.style.display=on?'':'none';
+  if(st)st.textContent='연결됨 · '+_gbxLastText();
+}
+function _gbxLoadGis(){
+  if(_gbxGisPromise)return _gbxGisPromise;
+  _gbxGisPromise=new Promise((resolve,reject)=>{
+    if(window.google&&google.accounts&&google.accounts.oauth2)return resolve();
+    const sc=document.createElement('script');sc.src='https://accounts.google.com/gsi/client';sc.async=true;
+    sc.onload=()=>{let n=0;const chk=()=>{if(window.google&&google.accounts&&google.accounts.oauth2)resolve();else if(n++<60)setTimeout(chk,100);else reject(new Error('Google 로그인 모듈을 불러오지 못했어요'));};chk();};
+    sc.onerror=()=>{_gbxGisPromise=null;reject(new Error('Google 로그인 화면을 불러오지 못했어요(인터넷 연결 확인)'));};
+    document.head.appendChild(sc);
+  });
+  return _gbxGisPromise;
+}
+async function _gbxInitClient(){
+  await _gbxLoadGis();
+  if(_gbxTokenClient)return _gbxTokenClient;
+  const done=(fn,arg)=>{const f=fn==='ok'?_gbxTokenResolve:_gbxTokenReject;_gbxTokenResolve=null;_gbxTokenReject=null;if(f)f(arg);};
+  _gbxTokenClient=google.accounts.oauth2.initTokenClient({
+    client_id:GBX_CLIENT_ID,scope:GBX_SCOPE,
+    callback:(resp)=>{
+      if(resp&&resp.access_token){
+        _gbxLs(GBX_TOKEN,resp.access_token);
+        _gbxLs(GBX_EXPIRY,String(Date.now()+((resp.expires_in?resp.expires_in*1000:3600000)-60000)));
+        _gbxLs(GBX_CONNECTED,'1');
+        done('ok',resp.access_token);
+      }else done('err',new Error((resp&&resp.error)||'로그인하지 못했어요'));
+    },
+    error_callback:(err)=>done('err',new Error((err&&(err.message||err.type))||'로그인이 취소됐어요'))
+  });
+  return _gbxTokenClient;
+}
+// ⚠️ 토큰은 약 1시간짜리이고 갱신 토큰이 없다 — 만료됐으면 버튼을 누른 그 순간(사용자 제스처)에 다시 받는다.
+async function _gbxGetToken(firstTime){
+  const cached=_gbxCachedToken();if(cached)return cached;
+  const client=await _gbxInitClient();
+  return new Promise((resolve,reject)=>{
+    _gbxTokenResolve=resolve;_gbxTokenReject=reject;
+    try{client.requestAccessToken({prompt:firstTime?'consent':''});}catch(e){_gbxTokenResolve=null;_gbxTokenReject=null;reject(e);}
+  });
+}
+async function _gbxFindFile(token){
+  const q=encodeURIComponent("name='"+GBX_FILE_NAME+"' and trashed=false");
+  const res=await fetch('https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&fields=files(id,name)&q='+q,{headers:{Authorization:'Bearer '+token}});
+  if(res.status===401){_gbxLs(GBX_TOKEN,null);throw new Error('로그인이 만료됐어요. 다시 눌러주세요');}
+  if(!res.ok)throw new Error('Drive 파일을 확인하지 못했어요 ('+res.status+')');
+  const d=await res.json();return (d.files&&d.files[0])?d.files[0].id:null;
+}
+async function _gbxUpload(token,blob){
+  const fileId=await _gbxFindFile(token);
+  const url=fileId
+    ?'https://www.googleapis.com/upload/drive/v3/files/'+fileId+'?uploadType=resumable'
+    :'https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable';
+  const meta=fileId?{}:{name:GBX_FILE_NAME,parents:['appDataFolder']};
+  const start=await fetch(url,{method:fileId?'PATCH':'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json; charset=UTF-8','X-Upload-Content-Type':'application/json','X-Upload-Content-Length':String(blob.size)},body:JSON.stringify(meta)});
+  const loc=start.ok&&start.headers.get('Location');
+  if(!loc)throw new Error('업로드를 시작하지 못했어요 ('+start.status+')');
+  const put=await fetch(loc,{method:'PUT',headers:{'Content-Type':'application/json'},body:blob});
+  if(!put.ok)throw new Error('업로드하지 못했어요 ('+put.status+')');
+}
+async function _gbxDownload(token){
+  const fileId=await _gbxFindFile(token);if(!fileId)return null;
+  const res=await fetch('https://www.googleapis.com/drive/v3/files/'+fileId+'?alt=media',{headers:{Authorization:'Bearer '+token}});
+  if(!res.ok)throw new Error('백업을 내려받지 못했어요 ('+res.status+')');
+  return await res.text();
+}
+async function gbxBackupNow(firstTime){
+  if(_gbxBusy)return false;_gbxBusy=true;
+  let t=null;
+  try{
+    const token=await _gbxGetToken(firstTime);
+    t=toast('Google Drive에 백업하는 중…',{duration:300000});
+    const {payload,recs,imgsOut}=await _buildFullBackup();
+    await _gbxUpload(token,new Blob([JSON.stringify(payload)],{type:'application/json'}));
+    _gbxLs(GBX_LASTBK,String(Date.now()));
+    if(t)t.remove();t=null;
+    toast(`Google Drive 백업 완료 — ${recs.length}건, 사진 ${imgsOut.length}장`,{type:'success'});
+    return true;
+  }catch(e){
+    if(t)t.remove();t=null;
+    console.error(e);toast('Google Drive 백업 실패: '+(e&&e.message||e),{type:'error',duration:5000});return false;
+  }finally{_gbxBusy=false;gbxRenderCard();}
+}
+async function gbxRestore(){
+  if(_gbxBusy)return;_gbxBusy=true;
+  let t=null;
+  try{
+    const token=await _gbxGetToken(false);
+    t=toast('Google Drive에서 불러오는 중…',{duration:300000});
+    const text=await _gbxDownload(token);
+    if(t)t.remove();t=null;
+    if(!text){toast('Google Drive에 백업이 아직 없어요',{type:'error'});return;}
+    if(text.length>_IMPORT_LIMITS.fileBytes)throw new Error('백업이 너무 커서 안전하게 열 수 없어요');
+    const checked=_validateDataEnvelope(JSON.parse(text));
+    const data=checked.data;
+    const skipped=_importSkippedLabel(checked);
+    const when=data.exportedAt?`\n백업 시각: ${new Date(data.exportedAt).toLocaleString('ko-KR')}`:'';
+    if(!confirm(`Google Drive 백업에서 ${data.receipts.length}건의 영수증을 복원할까요?${when}\n같은 ID는 덮어쓰고, 이 기기에만 있는 영수증은 그대로 둬요.${skipped?'\n\n'+skipped:''}`))return;
+    const {added,imgN}=await _applyFullBackup(data);
+    toast(`복원 완료 — ${added}건, 사진 ${imgN}장${skipped?' · '+skipped:''}`,{type:'success',duration:skipped?5200:3000});
+    await loadAll();renderDetail();
+  }catch(e){
+    if(t)t.remove();
+    console.error(e);toast('복원 실패: '+(e&&e.message||e),{type:'error',duration:5000});
+  }finally{_gbxBusy=false;}
+}
+function gbxDisconnect(){
+  if(!confirm('Google Drive 연결을 해제할까요?\n(백업 파일은 내 Google Drive에 그대로 남아요)'))return;
+  const tk=_gbxLs(GBX_TOKEN);
+  try{if(tk&&window.google&&google.accounts&&google.accounts.oauth2)google.accounts.oauth2.revoke(tk,()=>{});}catch(e){}
+  [GBX_TOKEN,GBX_EXPIRY,GBX_CONNECTED,GBX_LASTBK].forEach(k=>_gbxLs(k,null));
+  gbxRenderCard();toast('Google Drive 연결을 해제했어요');
+}
+document.getElementById('gbxConnectBtn').addEventListener('click',()=>gbxBackupNow(true));
+document.getElementById('gbxBackupBtn').addEventListener('click',()=>gbxBackupNow(false));
+document.getElementById('gbxRestoreBtn').addEventListener('click',gbxRestore);
+document.getElementById('gbxDisconnectBtn').addEventListener('click',gbxDisconnect);
+gbxRenderCard();
+// ⚠️ 구글 로그인 창은 버튼을 누른 그 순간 열어야 팝업 차단을 피한다 — 설정 탭을 열 때 로그인 모듈을 미리 받아 둔다.
+function gbxOnSettings(){gbxRenderCard();if(navigator.onLine!==false)_gbxInitClient().catch(()=>{});}
 
 document.getElementById('resetBtn').addEventListener('click',async()=>{
   if(!receipts.length){toast('이미 비어있어요');return;}
