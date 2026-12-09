@@ -61,9 +61,33 @@ const ok=(name,cond,extra)=>{if(!cond)fails.push(name+(extra?` (${extra})`:''));
         await p.click('#mcalList .mcal-li:nth-child(3) [data-mcal-ln]');await p.waitForTimeout(150);
         await p.click('#mcalList .mcal-li:nth-child(1)');await p.waitForTimeout(250);
         ok(tag+'목록 줄 누르면 그 줄 바로 아래로 카드가 펼쳐짐',await cnt('#mcalPanel .mcal-dc')===1&&await p.evaluate(()=>{const sel=document.querySelector('#mcalList .mcal-li.sel'),pn=document.getElementById('mcalPanel');return !!sel&&sel.nextElementSibling===pn&&pn.parentElement.id==='mcalList';}));
+        { // 폰 목록 보기: 월 이동 줄만 헤더 밑에 고정(붙으면 줄·버튼이 작아짐), 맨 위로 오면 원래대로, 달력 보기는 고정 없음
+          await p.setViewportSize({width:390,height:520});await p.waitForTimeout(250);
+          const read=()=>p.evaluate(()=>{const sc=document.getElementById('detailBody'),R=e=>e.getBoundingClientRect(),nav=document.querySelector('.dpx-hist-month-nav'),q=document.querySelector('.mcal-q');
+            return {max:sc.scrollHeight-sc.clientHeight,st:Math.round(sc.scrollTop),navT:Math.round(R(nav).top-R(sc).top),navH:Math.round(R(nav).height),qB:Math.round(R(q).bottom-R(sc).top),stuck:document.getElementById('mcalRoot').classList.contains('stuck'),arr:Math.round(R(nav.querySelector('.dpx-hmn-arr')).width)};});
+          await p.evaluate(()=>{document.getElementById('detailBody').scrollTop=0});await p.waitForTimeout(150);
+          const k0=await read();
+          await p.evaluate(()=>{const s=document.getElementById('detailBody');s.scrollTop=s.scrollHeight});await p.waitForTimeout(250);
+          const k1=await read();
+          ok(tag+'폰 목록: 스크롤할 만큼 길다',k1.max>120,JSON.stringify(k1));
+          ok(tag+'폰 목록: 내리면 월 이동 줄만 헤더 바로 아래(스크롤 영역 맨 위)에 붙고 줄·버튼이 작아짐',k1.stuck&&Math.abs(k1.navT)<=1&&k1.navH<k0.navH&&k1.arr<k0.arr,JSON.stringify([k0,k1]));
+          ok(tag+'폰 목록: 검색칸은 스크롤로 올라가 사라짐',k1.qB<=1,JSON.stringify(k1));
+          await p.evaluate(()=>{document.getElementById('detailBody').scrollTop=0});await p.waitForTimeout(250);
+          const k2=await read();
+          ok(tag+'폰 목록: 맨 위로 오면 원래 크기',!k2.stuck&&k2.navH===k0.navH&&k2.arr===k0.arr,JSON.stringify(k2));
+          await p.click('#mcalVseg [data-mcal-view="cal"]');await p.waitForTimeout(200);
+          const k3=await p.evaluate(()=>getComputedStyle(document.querySelector('.dpx-hist-month-nav')).position);
+          ok(tag+'폰 달력 보기: 월 이동 줄 고정 없음',k3==='static',k3);
+          await p.click('#mcalVseg [data-mcal-view="list"]');await p.waitForTimeout(150);
+          await p.setViewportSize({width:390,height:900});await p.waitForTimeout(200);
+        }
         await p.click('#mcalVseg [data-mcal-view="cal"]');await p.waitForTimeout(150);
         ok(tag+'달력으로 돌아옴',await p.evaluate(()=>document.querySelector('.mcal-cal').getClientRects().length>0));
         await p.evaluate(()=>{_MCAL.sel='';mcalPaintGrid();mcalPaintPanel();}); // 뒤 검사가 날짜를 처음부터 누르도록 되돌림
+      }
+      if(w>780){ // PC: 검색칸 ↔ 월 이동 줄 ↔ 달력 사이 여백이 같다
+        const g=await p.evaluate(()=>{const R=s=>document.querySelector(s).getBoundingClientRect();const q=R('.mcal-q'),a=R('#mcalRoot .dpx-hmn-arr'),c=R('.mcal-cal');return {top:+(a.top-q.bottom).toFixed(1),bottom:+(c.top-a.bottom).toFixed(1)};});
+        ok(tag+'검색칸↔월 이동 줄·월 이동 줄↔달력 여백이 같음(18px)',Math.abs(g.top-g.bottom)<=1&&Math.abs(g.top-18)<=1,JSON.stringify(g));
       }
       // 처음엔 월 요약 카드(날짜를 고르기 전) — 만남 3회·함께한 사람 7명·총 지출
       const hd0=await p.evaluate(()=>{const g=n=>[...document.querySelectorAll('#mainSub .mcal-hd > *')][n];const r=e=>Math.round(e.getBoundingClientRect().right);const ms=document.getElementById('mainSub').getBoundingClientRect();
@@ -101,6 +125,33 @@ const ok=(name,cond,extra)=>{if(!cond)fails.push(name+(extra?` (${extra})`:''));
         await p.click('.pl-row[data-person="이영환"]');await p.waitForTimeout(250);
         const pq=await p.evaluate(()=>({on:_mcalOn,filt:[..._MCAL.filt],sel:document.querySelector('.pl-row[data-person="이영환"]').classList.contains('sel')}));
         ok(tag+'PC: 같은 이름 다시 누르면 거르기 해제',pq.on&&pq.filt.length===0&&!pq.sel,JSON.stringify(pq));
+      }
+      { // 날짜 옆 채운 삼각형 = 카드 전체 펼치기/접기, 줄을 펼치면 맨 아래에 구분선 + ▲ 전체 접기(누르면 접고 카드 머리가 가려졌으면 머리가 보이게)
+        const st=()=>p.evaluate(()=>{const c=document.querySelector('#mcalPanel .mcal-dc'),f=c.querySelector('.mcal-fold'),ft=c.querySelector('.mcal-ft');
+          return {open:c.querySelectorAll('.dpx-rc-receipt-wrap.dpx-open').length,rows:c.querySelectorAll('.dpx-rc-item-row').length,label:f?f.getAttribute('aria-label'):null,tri:f?!!f.querySelector('svg path'):false,txt:f?f.textContent.trim():null,
+            ft:!!ft&&getComputedStyle(ft).display!=='none',ftTop:ft?getComputedStyle(ft).borderTopWidth:null,ftTxt:ft?ft.textContent.trim():null,ftH:ft&&ft.getBoundingClientRect().height};});
+        const s0=await st();
+        ok(tag+'날짜 옆 채운 삼각형(글자 없음)·처음엔 전체 펼치기·하단 줄 없음',s0.open===0&&s0.rows===3&&s0.label==='전체 펼치기'&&s0.tri&&s0.txt===''&&!s0.ft,JSON.stringify(s0));
+        await p.click('#mcalPanel .mcal-fold');await p.waitForTimeout(200);
+        const s1=await st();
+        ok(tag+'삼각형을 누르면 3줄 모두 펼침·삼각형은 전체 접기로·하단에 구분선+▲ 전체 접기',s1.open===3&&s1.label==='전체 접기'&&s1.ft&&s1.ftTop==='1px'&&s1.ftTxt==='전체 접기',JSON.stringify(s1));
+        ok(tag+'하단 줄 높이(PC 46 · 폰 48)',Math.abs(s1.ftH-(w>780?46:48))<=1,String(s1.ftH));
+        await p.click('#mcalPanel .mcal-fold');await p.waitForTimeout(200);
+        const s2=await st();
+        ok(tag+'다시 누르면 모두 접힘·하단 줄 사라짐',s2.open===0&&s2.label==='전체 펼치기'&&!s2.ft,JSON.stringify(s2));
+        await p.click('#mcalPanel .dpx-rc-item-row >> nth=1');await p.waitForTimeout(200);
+        const s3=await st();
+        ok(tag+'줄 하나만 펼쳐도 하단 전체 접기가 나오고 삼각형은 전체 펼치기 그대로',s3.open===1&&s3.ft&&s3.label==='전체 펼치기',JSON.stringify(s3));
+        await p.click('#mcalPanel .mcal-fold');await p.waitForTimeout(200);   // 접힌 줄이 있으니 전체 펼치기
+        ok(tag+'일부만 펼쳐진 상태에서 삼각형 = 나머지까지 전체 펼치기',(await st()).open===3);
+        // 하단에서 접으면 카드 머리가 화면 밖이었을 때만 머리가 보이게 올린다
+        await p.setViewportSize({width:w,height:520});await p.waitForTimeout(250);
+        await p.evaluate(()=>{const sc=_mcalScroller();sc.scrollTop=sc.scrollHeight});await p.waitForTimeout(250);
+        const pre=await p.evaluate(()=>{const sc=_mcalScroller(),c=document.querySelector('#mcalPanel .mcal-dc');return {cardTop:Math.round(c.getBoundingClientRect().top-sc.getBoundingClientRect().top)};});
+        await p.click('#mcalPanel .mcal-ft button');await p.waitForTimeout(1100);
+        const post=await p.evaluate(()=>{const sc=_mcalScroller(),c=document.querySelector('#mcalPanel .mcal-dc');return {cardTop:Math.round(c.getBoundingClientRect().top-sc.getBoundingClientRect().top),open:c.querySelectorAll('.dpx-rc-receipt-wrap.dpx-open').length};});
+        ok(tag+'하단 전체 접기: 모두 접히고 카드 머리가 화면 안에 보임',post.open===0&&post.cardTop>=-2,JSON.stringify([pre,post]));
+        await p.setViewportSize({width:w,height:h});await p.waitForTimeout(200);
       }
       ok(tag+'4일 합계 = 1,003,000원',panel.tot==='1,003,000원',panel.tot);
       ok(tag+'4일 3줄: 결제 알약 오른쪽에 시간(차수 없음)·자정 넘김 날짜·줄마다 참석자',panel.rows.length===3&&/늘푸른정육식당조상현 결제20:33조상현, 이영환110,000원/.test(panel.rows[0])&&/축제 노래연습장조상현 결제\d+\/5 05:41조상현, 이영환850,000원/.test(panel.rows[2])&&!/차/.test(panel.rows.join('')),JSON.stringify(panel.rows));

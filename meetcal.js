@@ -159,8 +159,31 @@ function mcalPaintPanel(){
   box.innerHTML=`<div class="dpx-record-list">`+us.map((u,ui)=>{
     // 지출 내역 줄·품목 표 = 사람 탭 기록 카드(더치페이 기록 카드)와 같은 함수(_dpxRowsHtml) — 줄마다 결제자·참석자, 눌러서 품목 표
     const rows=_dpxRowsHtml({id:u.id,recs:u.recs},_MCAL.dpx,{time:r=>_mcalRecTime(r,u)});
-    return `<div class="dpx-record-card mcal-dc"><div class="mcal-dh">${ui===0?`<div class="dpx-rc-date">${m}월 ${d}일 (${wd})${us.length>1?` · 만남 ${us.length}회`:''}</div>`:''}<div class="mcal-pr" data-k="${escapeHtml(u.id)}"><div class="dpx-rc-total">${fmtMoney(u.total)}원</div></div></div>${rows}</div>`;
+    // 날짜 옆 채운 삼각형 = 카드 전체 펼치기/접기(더치페이 기록 카드와 같은 ▲/▼), 줄을 하나라도 펼치면 맨 아래에 구분선 + ▲ 전체 접기
+    const uids=_mcalUids(u),nOpen=uids.filter(i=>_MCAL.dpx.rc.has(i)).length,allOpen=uids.length>0&&nOpen===uids.length;
+    const fold=uids.length?`<button type="button" class="mcal-fold" data-mcal-fold="${escapeHtml(u.id)}" data-act="toggle" aria-label="${allOpen?'전체 접기':'전체 펼치기'}" title="${allOpen?'전체 접기':'전체 펼치기'}">${allOpen?_MCAL_TUP:_MCAL_TDN}</button>`:'';
+    const foot=uids.length?`<div class="mcal-ft${nOpen?' show':''}"><button type="button" data-mcal-fold="${escapeHtml(u.id)}" data-act="none">${_MCAL_TUP}전체 접기</button></div>`:'';
+    return `<div class="dpx-record-card mcal-dc" data-k="${escapeHtml(u.id)}"><div class="mcal-dh"><div class="mcal-hl">${ui===0?`<div class="dpx-rc-date">${m}월 ${d}일 (${wd})${us.length>1?` · 만남 ${us.length}회`:''}</div>`:''}${fold}</div><div class="mcal-pr" data-k="${escapeHtml(u.id)}"><div class="dpx-rc-total">${fmtMoney(u.total)}원</div></div></div>${rows}${foot}</div>`;
   }).join('')+`</div>`;
+}
+const _MCAL_TUP='<svg viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><path d="M6 2.6 11 9.4H1z"/></svg>',_MCAL_TDN='<svg viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><path d="M6 9.4 1 2.6h10z"/></svg>';
+// 카드의 영수증 줄 중 품목 표가 있어 펼칠 수 있는 줄의 id(_dpxRowsHtml과 같은 규칙)
+function _mcalUids(u){const sid=String(u.id).replace(/[^a-zA-Z0-9_]/g,'');return u.recs.filter(r=>(r.items||[]).length).map(r=>`${sid}_${String(r.id).replace(/[^a-zA-Z0-9_]/g,'')}`);}
+// 하단 '전체 접기'로 카드가 짧아졌을 때 카드 머리(날짜 줄)가 화면 밖이면 머리가 보이도록만 올린다(이미 보이면 가만히)
+function mcalScrollCard(id){
+  const card=[...document.querySelectorAll('#mcalPanel .mcal-dc')].find(e=>e.dataset.k===id),sc=_mcalScroller();if(!card||!sc)return;
+  const cr=card.getBoundingClientRect(),sr=sc.getBoundingClientRect();
+  const nav=document.querySelector('.mcal.mcal-vl .dpx-hist-month-nav'),navH=(_isMobileLayout()&&nav&&getComputedStyle(nav).position==='sticky')?nav.getBoundingClientRect().height:0;
+  const edge=sr.top+navH;
+  if(cr.top<edge+4)sc.scrollBy({top:cr.top-edge-12,behavior:'smooth'});
+}
+// 줄을 하나씩 펼치거나 접으면(카드를 다시 그리지 않음) 날짜 옆 삼각형·하단 '전체 접기'를 지금 상태에 맞춘다
+function mcalSyncFold(card){
+  if(!card)return;
+  const wraps=card.querySelectorAll('.dpx-rc-receipt-wrap'),open=card.querySelectorAll('.dpx-rc-receipt-wrap.dpx-open').length,all=wraps.length>0&&open===wraps.length;
+  const f=card.querySelector('.mcal-fold'),ft=card.querySelector('.mcal-ft');
+  if(f){f.innerHTML=all?_MCAL_TUP:_MCAL_TDN;const lb=all?'전체 접기':'전체 펼치기';f.setAttribute('aria-label',lb);f.title=lb;}
+  if(ft)ft.classList.toggle('show',open>0);
 }
 function mcalPaintAll(){mcalPaintChips();mcalPaintGrid();mcalPaintPanel();if(!_isMobileLayout()&&typeof renderSide==='function')renderSide();} // 왼쪽 목록의 거른 사람 표시도 맞춘다
 
@@ -226,7 +249,7 @@ function mcalRender(body,eye,title,sub,periodSlot){
   sub.textContent='';
   const chev=d=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
   body.innerHTML=`<div class="dpx-root mcal" id="mcalRoot">
-    <div class="dpx-hist-month-nav"><div class="dpx-hmn-header"><button type="button" class="dpx-hmn-arr" data-mcal-mv="-1" aria-label="이전 달">${chev('m15 18-6-6 6-6')}</button><span class="dpx-hmn-label dpx-static" id="mcalLabel"></span><button type="button" class="dpx-hmn-arr" data-mcal-mv="1" aria-label="다음 달">${chev('m9 18 6-6-6-6')}</button><button type="button" class="dpx-hmn-all" id="mcalToday" data-mcal-today>오늘</button></div></div>
+    <div class="mcal-sent" id="mcalSent"></div><div class="dpx-hist-month-nav"><div class="dpx-hmn-header"><button type="button" class="dpx-hmn-arr" data-mcal-mv="-1" aria-label="이전 달">${chev('m15 18-6-6 6-6')}</button><span class="dpx-hmn-label dpx-static" id="mcalLabel"></span><button type="button" class="dpx-hmn-arr" data-mcal-mv="1" aria-label="다음 달">${chev('m9 18 6-6-6-6')}</button><button type="button" class="dpx-hmn-all" id="mcalToday" data-mcal-today>오늘</button></div></div>
     <div class="mcal-vseg" id="mcalVseg"><div class="mcal-vsg"><button type="button" data-mcal-view="cal" class="on">달력</button><button type="button" data-mcal-view="list">목록</button></div></div>
     <div class="mcal-flt"><div class="search-wrap mcal-q"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg><input id="mcalQ" type="text" autocomplete="off" placeholder="이름·초성으로 사람 거르기" aria-label="사람 거르기"><button type="button" class="search-clear" data-mcal-qx tabindex="-1" aria-label="입력 지우기"><svg width="8" height="8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button><div class="mcal-sug" id="mcalSug" hidden></div></div><div class="mcal-chips" id="mcalChips"></div></div>
     <div class="mcal-cal"><div class="mcal-dow"><span>일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span></div><div class="mcal-grid" id="mcalGrid"></div></div>
@@ -259,9 +282,16 @@ function mcalOpen(){
     if((t=e.target.closest('[data-mcal-add]'))){mcalAdd(t.dataset.mcalAdd);return;}
     if((t=e.target.closest('[data-mcal-rm]'))){_MCAL.filt=_MCAL.filt.filter(n=>n!==t.dataset.mcalRm);mcalPaintAll();return;}
     if(e.target.closest('[data-mcal-clr]')){_MCAL.filt=[];mcalPaintAll();return;}
+    if((t=e.target.closest('[data-mcal-fold]'))){ // 날짜 옆 삼각형 = 카드 전체 펼치기/접기, 하단 = 전체 접기
+      const u=((_mcalByDate().get(_MCAL.sel))||[]).find(x=>x.id===t.dataset.mcalFold);if(!u)return;
+      const ids=_mcalUids(u),all=ids.length>0&&ids.every(i=>_MCAL.dpx.rc.has(i)),none=t.dataset.act==='none';
+      if(none||all)ids.forEach(i=>_MCAL.dpx.rc.delete(i));else ids.forEach(i=>_MCAL.dpx.rc.add(i));
+      mcalPaintPanel();if(none)mcalScrollCard(u.id);return;
+    }
     if(e.target.closest('[data-dpx="rcpt"]')||e.target.closest('[data-dpx="open"]')){ // 줄 = 품목 표 펼침, 표 안 '영수증 ›' = 영수증 화면(뒤로 = 달력)
       if(e.target.closest('[data-dpx="open"]'))_detailCrumbNext='만남';
-      _psnDpxClick(e,_MCAL.dpx);return;
+      const card=e.target.closest('.mcal-dc');
+      _psnDpxClick(e,_MCAL.dpx);mcalSyncFold(card);return;
     }
   });
   document.addEventListener('mousedown',e=>{if(e.target.closest&&e.target.closest('.mcal-sg'))e.preventDefault();}); // 눌러도 입력칸 포커스가 안 빠지게
@@ -274,4 +304,11 @@ function mcalOpen(){
   });
   document.addEventListener('focusout',e=>{if(e.target&&e.target.id==='mcalQ')setTimeout(()=>{const b=document.getElementById('mcalSug');if(b&&document.activeElement!==document.getElementById('mcalQ')){b.hidden=true;}},160);});
   window.addEventListener('resize',()=>{if(_mcalOn&&document.getElementById('mcalRoot')){mcalPaintGrid();}});
+  // 폰 목록 보기: 월 이동 줄이 헤더 밑에 붙으면(스크롤해서 sentinel이 지나가면) .stuck — 줄 높이·버튼을 줄여 목록 공간을 넓힌다
+  document.addEventListener('scroll',e=>{
+    const sc=e.target;if(!sc||sc.id!=='detailBody')return;
+    const root=document.getElementById('mcalRoot'),sent=document.getElementById('mcalSent');if(!root||!sent)return;
+    const on=root.classList.contains('mcal-vl')&&sent.getBoundingClientRect().top<sc.getBoundingClientRect().top-1;
+    if(root.classList.contains('stuck')!==on)root.classList.toggle('stuck',on);
+  },{capture:true,passive:true});
 })();
