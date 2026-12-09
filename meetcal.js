@@ -124,7 +124,7 @@ function mcalPaintList(by,Y,M){
       if(_MCAL.scope==='all'&&String(y)!==lastY){lastY=String(y);h+=hd(' yr',`${y}년`,[...by.entries()].filter(([k])=>k.slice(0,4)===lastY).flatMap(([,l])=>l));}
       const mk=d.slice(0,7);if(mk!==lastM){lastM=mk;h+=hd('',`${m}월`,[...by.entries()].filter(([k])=>k.slice(0,7)===mk).flatMap(([,l])=>l));}
     }
-    const dl=_MCAL.scope==='all'?`${y}.${m}.${dd}(${wd})`:`${m}/${dd}(${wd})`;
+    const dl=`${_MCAL.scope==='all'?y+'년 ':''}${m}월 ${dd}일 (${wd})`; // 날짜 카드의 날짜(.dpx-rc-date)와 같은 표기
     h+=us.map(u=>`<div class="mcal-li${d===_MCAL.sel?' sel':''}" role="button" tabindex="0" data-mcal-d="${d}" data-k="${escapeHtml(u.id)}" data-names="${escapeHtml(u.names.join('|'))}"><span class="mcal-li-d">${dl}</span><div class="mcal-li-r"><span class="mcal-li-n"></span><span class="mcal-li-t">${fmtMoney(u.total)}원</span></div><div class="mcal-li-full"></div></div>`).join('');
   }
   box.innerHTML=h;
