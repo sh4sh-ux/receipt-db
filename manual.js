@@ -28,7 +28,10 @@ function mnlMergePaths(base,other){
   const out=(base||[]).map(a=>({...a}));let changed=false;
   for(const a of out){
     const o=(other||[]).find(x=>x.id===a.id);
-    if(a.kind==='file'&&o&&o.path&&o.path!==a.path&&((o.pathAt||'')>(a.pathAt||'')||!a.path)){a.path=o.path;if(o.pathAt)a.pathAt=o.pathAt;else delete a.pathAt;changed=true;}
+    if(a.kind!=='file'||!o||!o.path)continue;
+    const newer=(o.pathAt||'')>(a.pathAt||'');
+    if(o.path!==a.path&&(newer||!a.path)){a.path=o.path;if(o.pathAt)a.pathAt=o.pathAt;else delete a.pathAt;changed=true;}
+    else if(o.path===a.path&&newer){a.pathAt=o.pathAt;changed=true;}   // 경로는 같아도 더 새 시각이면 시각을 받는다(늦게 온 옛 경로가 되돌리지 못하게)
   }
   return {list:out,changed};
 }

@@ -119,6 +119,17 @@ function fakeDropbox(){
     await C.p.evaluate(()=>dbxSyncNow(true,false));await C.p.waitForTimeout(400);
     const c1=await C.p.evaluate(async()=>{const r=await dbGet('receipts','rec_s1');const a=r.manuals[0];const b=await _mnlBlob(a);return {store:r.store,notes:r.notes,path:a.path,size:b?b.size:-1,txt:b?await b.text():''};});
     ok('C(새 기기): 이름이 바뀐 PDF가 열린다',c1.store==='새 가게'&&c1.size===PDF.length&&c1.txt===PDF&&/261207_조립설명서_새 가게\.pdf$/.test(c1.path),JSON.stringify(c1));
+    // 7) mnlMergePaths 순서 무관성: 로컬 X(t1) ← 원격 X(t3) 병합 후, 늦게 온 Y(t2)가 와도 X(t3)가 남는다
+    const mp=await A.p.evaluate(()=>{
+      const m=(p,t)=>[{id:'q',kind:'file',path:p,pathAt:t}];
+      const r1=mnlMergePaths(m('/X.pdf','t1'),m('/X.pdf','t3'));
+      const r2=mnlMergePaths(r1.list,m('/Y.pdf','t2'));
+      const r3=mnlMergePaths(m('/X.pdf','t3'),m('/X.pdf','t1'));
+      return {r1:[r1.list[0].path,r1.list[0].pathAt,r1.changed],r2:[r2.list[0].path,r2.list[0].pathAt,r2.changed],r3:[r3.list[0].pathAt,r3.changed]};
+    });
+    ok('같은 경로라도 더 새 pathAt이면 시각을 받고 changed=true',JSON.stringify(mp.r1)==='["/X.pdf","t3",true]',JSON.stringify(mp.r1));
+    ok('늦게 온 Y(t2)는 X(t3)를 되돌리지 못함',JSON.stringify(mp.r2)==='["/X.pdf","t3",false]',JSON.stringify(mp.r2));
+    ok('더 옛 시각은 무시(changed=false)',JSON.stringify(mp.r3)==='["t3",false]',JSON.stringify(mp.r3));
     ok('콘솔 오류 없음',errs.length===0,errs.join('|'));
     await A.ctx.close();await B.ctx.close();await C.ctx.close();
   }finally{await browser.close();server.close();}
