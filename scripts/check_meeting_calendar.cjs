@@ -44,12 +44,12 @@ const ok=(name,cond,extra)=>{if(!cond)fails.push(name+(extra?` (${extra})`:''));
       if(w>780){
         const evs=await p.evaluate(()=>[...document.querySelectorAll('#mcalGrid .mcal-ev')].map(e=>({t:e.textContent.trim(),title:e.title,cut:e.scrollWidth>e.clientWidth+1})));
         // 적은 순서 그대로(나도 적힌 자리), 3명까지 전부·4명부터 외 N명, 칸이 좁으면 첫 이름 외 N명, 잘리지 않음
-        ok(tag+'PC는 전환 버튼·목록 없음',await p.evaluate(()=>document.querySelector('#mcalVseg').getClientRects().length===0&&document.querySelector('#mcalList').getClientRects().length===0));
+        ok(tag+'PC: [월|연|전체] 전환(월 이동 줄 안)·월에선 목록 없음',await p.evaluate(()=>{const sg=document.querySelector('#mcalVseg');return sg.getClientRects().length>0&&[...sg.querySelectorAll('button')].map(b=>b.textContent).join()==='월,연,전체'&&!!sg.closest('.dpx-hist-month-nav')&&document.querySelector('#mcalList').getClientRects().length===0;}));
         ok(tag+'PC 칸 이름: 영수증 순서·3명까지 전부·4명부터 외 N명·잘림 없음',evs.length===3&&evs[0].t==='조상현, 이영환'&&evs[0].title==='조상현, 이영환'&&/^신유철( 외 2명|, 박정호, 조상현|, 조상현, 박정호)$/.test(evs[1].t)||(evs.length===3&&evs[0].t==='조상현, 이영환'&&/외 2명|, /.test(evs[1].t))&&/ 외 [67]명$/.test(evs[2].t)&&evs.every(e=>!e.cut),JSON.stringify(evs));
       }else{
         const chips=await p.evaluate(()=>[...document.querySelectorAll('#mcalGrid .mcal-ev')].map(e=>e.textContent.trim()));
         ok(tag+'폰 칸: 나 뺀 첫 이름+나머지 수',JSON.stringify(chips)==='["이영환","신유철+1","신유철+6"]'&&await cnt('#mcalGrid .mcal-dot')===0,JSON.stringify(chips));
-        ok(tag+'폰 [달력|목록] 전환 버튼 보임',await p.evaluate(()=>document.querySelector('#mcalVseg').getClientRects().length>0));
+        ok(tag+'폰 [달력|월|연|전체] 전환 버튼 보임',await p.evaluate(()=>document.querySelector('#mcalVseg').getClientRects().length>0&&[...document.querySelectorAll('#mcalVseg button')].map(b=>b.textContent).join()==='달력,월,연,전체'));
         await p.click('#mcalVseg [data-mcal-view="list"]');await p.waitForTimeout(150);
         const lst=await p.evaluate(()=>({calHidden:document.querySelector('.mcal-cal').getClientRects().length===0,rows:[...document.querySelectorAll('#mcalList .mcal-li')].map(e=>e.textContent.replace(/\s+/g,' ').trim())}));
         ok(tag+'목록: 달력 숨김·날짜순 3줄·이름은 한 줄(넘치면 외 N명 ⌄)·금액은 같은 줄 오른쪽',lst.calHidden&&lst.rows.length===3&&/^\d+\/4\(.\)조상현, 이영환1,003,000원$/.test(lst.rows[0])&&/^\d+\/20\(.\)조상현, .* 외 \d+명⌄498,000원$/.test(lst.rows[2]),JSON.stringify(lst.rows));
@@ -197,6 +197,38 @@ const ok=(name,cond,extra)=>{if(!cond)fails.push(name+(extra?` (${extra})`:''));
       // 사람 화면으로 나가기
       if(w>780){await p.click('#personScope [data-pfilter="all"]');await p.waitForTimeout(400);
         ok(tag+'[전체] 칩 = 사람 화면',await cnt('#mcalRoot')===0&&!await p.evaluate(()=>_mcalOn));}
+      { // 기간 범위: 연·전체 = 목록(월 머리글 회수·합계), 화살표는 연 단위·전체는 숨김, 사람 거르기·날짜 카드 연결
+        const Y=+ym.slice(0,4);
+        if(!await p.evaluate(()=>!!document.getElementById('mcalRoot'))){await p.evaluate(()=>{_MCAL.scope='month';_MCAL.filt=[];mcalOpen();});await p.waitForTimeout(400);}   // 앞 검사가 영수증을 열었다 나와 달력이 닫혀 있으면 다시 연다
+        await p.evaluate(async({Y})=>{
+          const mk=(id,date,pp,total)=>({id:'rec_'+id,date,time:'19:00',store:'범위 시험 '+id,total,items:[{name:'메뉴',quantity:1,unitPrice:total,amount:total}],paidBy:'조상현',participants:pp,category:'외식',createdAt:nowISO(),updatedAt:nowISO()});
+          await dbPut('receipts',mk('s1',`${Y-1}-11-10`,['조상현','이영환'],50000));
+          await dbPut('receipts',mk('s2',`${Y-1}-11-22`,['조상현','신유철'],70000));
+          await loadAll();mcalPaintAll();},{Y});
+        const n=await p.evaluate(()=>({all:mcalUnits().length,yr:mcalUnits().filter(u=>u.date.slice(0,4)===_MCAL.ym.slice(0,4)).length}));
+        const cl=async v=>{await p.click(`#mcalVseg [data-mcal-view="${v}"]`);await p.waitForTimeout(200);};
+        await cl('year');
+        const y1=await p.evaluate(()=>({label:document.getElementById('mcalLabel').textContent,calHidden:document.querySelector('.mcal-cal').getClientRects().length===0,rows:document.querySelectorAll('#mcalList .mcal-li').length,mh:[...document.querySelectorAll('#mcalList .mcal-mh')].map(e=>e.textContent.replace(/\s+/g,' ').trim()),left:document.querySelector('#mainSub .mcal-sub-l').textContent.trim(),t1:document.querySelector('#mainSub .mcal-hd-l').textContent,arrows:getComputedStyle(document.querySelector('#mcalRoot .dpx-hmn-arr')).visibility,noChev:!document.querySelector('#mcalList .mcal-li .ch, #mcalList .mcal-li svg')}));
+        ok(tag+'연: 라벨 N년·달력 숨김·올해 만남만 목록(월 머리글에 회수·합계)',y1.label===`${Y}년`&&y1.calHidden&&y1.rows===n.yr&&y1.mh.length>=1&&/^\d+월\s*\d+회\s*[\d,]+원$/.test(y1.mh[0])&&y1.noChev,JSON.stringify(y1));
+        ok(tag+'연: 헤더 부제·총액 라벨이 올해 기준·월 이동 화살표 보임',new RegExp(`^${Y}년 · 만남 ${n.yr}회 · \\d+명`).test(y1.left)&&y1.t1===`${Y}년 총액`&&y1.arrows==='visible',JSON.stringify(y1));
+        await p.click('#mcalRoot [data-mcal-mv="-1"]');await p.waitForTimeout(150);
+        const y2=await p.evaluate(()=>({label:document.getElementById('mcalLabel').textContent,rows:document.querySelectorAll('#mcalList .mcal-li').length}));
+        ok(tag+'연: ‹ 는 한 해 전으로(작년 2건)',y2.label===`${Y-1}년`&&y2.rows===2,JSON.stringify(y2));
+        await cl('all');
+        const a1=await p.evaluate(()=>({label:document.getElementById('mcalLabel').textContent,rows:[...document.querySelectorAll('#mcalList .mcal-li')].map(e=>e.querySelector('.mcal-li-d').textContent),yr:[...document.querySelectorAll('#mcalList .mcal-mh.yr')].map(e=>e.textContent.replace(/\s+/g,' ').trim()),arrows:getComputedStyle(document.querySelector('#mcalRoot .dpx-hmn-arr')).visibility,today:getComputedStyle(document.getElementById('mcalToday')).visibility,t1:document.querySelector('#mainSub .mcal-hd-l').textContent}));
+        ok(tag+'전체: 라벨 전체 기간·전 기간 목록(연 머리글·연도 포함 날짜)·화살표 숨김',a1.label==='전체 기간'&&a1.rows.length===n.all&&a1.yr.length===2&&/^\d{4}\.\d+\.\d+\(.\)$/.test(a1.rows[0])&&a1.arrows==='hidden'&&a1.today==='hidden'&&a1.t1==='전체 총액',JSON.stringify(a1));
+        ok(tag+'전체: 최근 날짜가 위',await p.evaluate(()=>{const d=[...document.querySelectorAll('#mcalList .mcal-li')].map(e=>e.dataset.mcalD);return d.join()===[...d].sort().reverse().join();}));
+        await p.evaluate(()=>mcalAdd('이영환'));await p.waitForTimeout(150);
+        const f1=await p.evaluate(()=>({rows:document.querySelectorAll('#mcalList .mcal-li').length,exp:mcalUnits().filter(u=>u.names.includes('이영환')).length,left:document.querySelector('#mainSub .mcal-sub-l').textContent}));
+        ok(tag+'전체: 이름으로 거르면 그 사람과 만난 날만·부제에 함께 표시',f1.rows===f1.exp&&f1.rows>=2&&/이영환과 함께/.test(f1.left)&&/만남 \d+회/.test(f1.left),JSON.stringify(f1));
+        await p.click('#mcalList .mcal-li');await p.waitForTimeout(250);
+        const c1=await p.evaluate(()=>{const sel=document.querySelector('#mcalList .mcal-li.sel'),pn=document.getElementById('mcalPanel');return {sel:!!sel,after:!!sel&&sel.nextElementSibling===pn,card:pn.querySelectorAll('.mcal-dc').length};});
+        ok(tag+'목록 줄을 누르면 그 줄 아래로 그날 카드',c1.sel&&c1.after&&c1.card>=1,JSON.stringify(c1));
+        await p.evaluate(()=>{_MCAL.filt=[];mcalPaintAll();});
+        await cl('cal');
+        ok(tag+'월(달력)로 돌아오면 격자 복귀·라벨 월',await p.evaluate(()=>document.querySelector('.mcal-cal').getClientRects().length>0&&/\d+월$/.test(document.getElementById('mcalLabel').textContent)&&getComputedStyle(document.getElementById('mcalToday')).visibility==='visible'));
+        await p.evaluate(()=>{_MCAL.ym=_todayYMD().slice(0,7);_MCAL.sel='';mcalPaintAll();});
+      }
       ok(tag+'콘솔 오류 없음',errs.length===0,errs.slice(0,2).join(' | '));
       await ctx.close();
     }
