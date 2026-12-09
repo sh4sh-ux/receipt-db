@@ -35,6 +35,9 @@ function fakeDropbox(){
       }
       files.delete(j.from_path);files.set(j.to_path,b);log.moves.push([j.from_path,j.to_path]);return json({metadata:{}});}
     if(/files\/(delete|permanently_delete)/.test(u)){log.deletes++;return json({});}
+    if(/files\/get_metadata$/.test(u)){const j=JSON.parse(rq.postData()||'{}');const b=files.get(j.path);if(b)return json({'.tag':'file',path_display:j.path,size:b.length});return json({error_summary:'path/not_found/'},409);}
+    if(/files\/list_folder$/.test(u)){const j=JSON.parse(rq.postData()||'{}');if(!/설명서|메뉴얼/.test(j.path||''))return json({error_summary:'path/not_found/'},409);
+      const pre=j.path+'/';return json({entries:[...files.entries()].filter(([k])=>k.startsWith(pre)).map(([k,b])=>({'.tag':'file',name:k.split('/').pop(),path_display:k,size:b.length})),has_more:false,cursor:'c'});}
     if(/create_folder_v2$/.test(u))return json({metadata:{}});
     return json({error_summary:'not_found/'},409);   // 동기화 쪽 호출은 모두 '없음' — 이 검사는 설명서만 본다
   };
@@ -197,6 +200,31 @@ function fakeDropbox(){
         await p.click('.mnl-sheet [data-move]');await p.waitForTimeout(600);
         ok(tag+'파일이 Dropbox에 없으면 그 사유를 알림으로 보여 주고 경로는 그대로',/찾지 못했어요/.test(await p.locator('.toast-container, #toastContainer, .toast').allInnerTexts().then(a=>a.join(' ')))&&await p.evaluate(async()=>(await dbGet('receipts','rec_mig')).manuals.find(a=>a.id==='mg_x').path)===R+'/메뉴얼/없는.pdf');
         await p.keyboard.press('Escape');await p.waitForTimeout(250);
+      }
+      { // 기억한 경로에 파일이 없을 때(폴더 이름을 직접 바꾸거나 옮김) 실제 위치를 찾아 옮기고, 열기도 되살린다
+        const R='/07_Apps/영수증(RECEIPT-DB)';
+        const put=(k,v)=>fd.files.set(k,Buffer.from(v));
+        put(R+'/설명서/2026-12-0q 위치 가게/loc1.pdf','LOC1');             // L1: 폴더 이름만 메뉴얼→설명서로 바뀜
+        put(R+'/설명서/다른 폴더/loc2.pdf','LOC2');                        // L2: 하위 폴더 이름이 달라짐(파일 이름+크기로 찾음)
+        put(R+'/설명서/flat3.pdf','LOC3');                                // L3: 이미 설명서/ 바로 아래로 옮겨져 있음
+        put(R+'/설명서/보기/loc4.pdf','LOC4');                             // L4: 열기만(경로가 틀림)
+        await p.evaluate(async ([ym,R])=>{
+          const m=(id,title,file,wrong,size)=>({id,kind:'file',title,fileName:file,mime:'application/pdf',size,path:wrong,addedAt:nowISO()});
+          await dbPut('receipts',{id:'rec_loc',date:ym+'-09',time:'09:00',store:'위치 가게',total:1000,items:[],paidBy:'조상현',participants:[],category:'쇼핑',createdAt:nowISO(),updatedAt:nowISO(),
+            manuals:[m('lc1','위치1','loc1.pdf',R+'/메뉴얼/2026-12-0q 위치 가게/loc1.pdf',4),m('lc2','위치2','loc2.pdf',R+'/메뉴얼/없는폴더/loc2.pdf',4),m('lc3','위치3','flat3.pdf',R+'/메뉴얼/x/flat3.pdf',4),m('lc4','위치4','loc4.pdf',R+'/메뉴얼/틀림/loc4.pdf',4)]});
+          await loadAll();},[ym,R]);
+        const before=fd.log.renames.length;
+        const rr=await p.evaluate(()=>mnlMigrateFlat({only:'lc1'}));
+        const rr2=await p.evaluate(()=>mnlMigrateFlat({only:'lc2'}));
+        const rr3=await p.evaluate(()=>mnlMigrateFlat({only:'lc3'}));
+        const lp=await p.evaluate(async()=>Object.fromEntries((await dbGet('receipts','rec_loc')).manuals.map(a=>[a.id,a.path])));
+        const F=n=>`${R}/설명서/${ym}-09 위치 가게 - ${n}.pdf`;
+        ok(tag+'위치 찾기 L1: 폴더 이름만 바뀐 같은 경로(메뉴얼→설명서)를 찾아 새 이름으로 옮김',rr.n===1&&lp.lc1===F('위치1')&&fd.files.get(lp.lc1)+''==='LOC1'&&!fd.files.has(R+'/설명서/2026-12-0q 위치 가게/loc1.pdf'),JSON.stringify([rr,lp.lc1]));
+        ok(tag+'위치 찾기 L2: 하위 폴더 이름이 달라도 파일 이름+크기로 찾아 옮김',rr2.n===1&&lp.lc2===F('위치2')&&fd.files.get(lp.lc2)+''==='LOC2'&&!fd.files.has(R+'/설명서/다른 폴더/loc2.pdf'),JSON.stringify([rr2,lp.lc2]));
+        ok(tag+'위치 찾기 L3: 이미 설명서/ 바로 아래면 옮기지 않고 경로만 바로잡음',rr3.n===1&&lp.lc3===R+'/설명서/flat3.pdf'&&fd.files.get(lp.lc3)+''==='LOC3'&&fd.log.renames.length===before+2,JSON.stringify([rr3,lp.lc3,fd.log.renames.length-before]));
+        const op=await p.evaluate(async()=>{const r=await dbGet('receipts','rec_loc');const a=r.manuals.find(x=>x.id==='lc4');await dbDel('manuals','lc4');const b=await _mnlBlob(a);return {size:b&&b.size,path:(await dbGet('receipts','rec_loc')).manuals.find(x=>x.id==='lc4').path};});
+        ok(tag+'열기도 경로가 틀려도 실제 위치를 찾아 내려받고 경로를 고쳐 둠',op.size===4&&op.path===R+'/설명서/보기/loc4.pdf',JSON.stringify(op));
+        ok(tag+'위치 찾기는 읽기만 — 삭제·덮어쓰기 없음',fd.log.deletes===0&&fd.log.overwrites===0);
       }
       // 삭제 = 메타 제거 + Dropbox 정리 보관함으로 이동(지우기 호출 없음)
       await p.evaluate(async()=>{ // 파일 줄이 있는 상태로 되돌림

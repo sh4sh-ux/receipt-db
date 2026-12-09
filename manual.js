@@ -70,13 +70,42 @@ function mnlHitHtml(r,q){
 }
 
 // ── 파일 본문
+// 기억해 둔 경로에 파일이 없을 때 실제 위치를 찾는다: ①메뉴얼/↔설명서/ 이름만 다른 같은 경로 ②'설명서/'·'메뉴얼/' 아래를 훑어 같은 파일 이름(+크기)을 찾는다.
+// (폴더 이름을 사용자가 Dropbox에서 직접 바꾸거나 옮긴 경우 — 읽기만 한다, 아무것도 바꾸지 않는다)
+async function _mnlLocate(token,a){
+  const J=(url,body)=>fetch(url,{method:'POST',headers:{'Authorization':'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(body)});
+  const alts=[...new Set([a.path.replace('/메뉴얼/','/설명서/'),a.path.replace('/설명서/','/메뉴얼/')])].filter(p=>p!==a.path);
+  for(const p of alts){
+    const r=await J('https://api.dropboxapi.com/2/files/get_metadata',{path:p});
+    if(r.ok){const j=await r.json();if(j['.tag']==='file')return j.path_display||p;}
+  }
+  const key=x=>_nfc(String(x||'')).toLowerCase(),base=key(a.path.split('/').pop());
+  for(const root of [_DBX_DATA_DIR+'/설명서',_DBX_DATA_DIR+'/메뉴얼']){
+    let r=await J('https://api.dropboxapi.com/2/files/list_folder',{path:root,recursive:true,limit:2000});
+    for(let page=0;page<6&&r.ok;page++){
+      const j=await r.json();
+      const hit=(j.entries||[]).filter(e=>e['.tag']==='file'&&key(e.name)===base&&(!a.size||e.size===a.size));
+      if(hit.length)return hit[0].path_display;
+      if(!j.has_more)break;
+      r=await J('https://api.dropboxapi.com/2/files/list_folder/continue',{cursor:j.cursor});
+    }
+  }
+  return '';
+}
 async function _mnlBlob(a){
   const rec=await dbGet('manuals',a.id);if(rec&&rec.blob)return rec.blob;
   if(!a.path||!dbxIsConnected())return null;
   try{
     const token=await _dbxToken();
-    const r=await fetch('https://content.dropboxapi.com/2/files/download',{method:'POST',headers:{'Authorization':'Bearer '+token,'Dropbox-API-Arg':_dbxApiArg({path:a.path})}});
-    if(!r.ok)return null;
+    const get=p=>fetch('https://content.dropboxapi.com/2/files/download',{method:'POST',headers:{'Authorization':'Bearer '+token,'Dropbox-API-Arg':_dbxApiArg({path:p})}});
+    let r=await get(a.path);
+    if(!r.ok){   // 경로에 없으면 실제 위치를 찾아 다시 시도하고, 찾으면 영수증의 path도 고쳐 둔다
+      const found=await _mnlLocate(token,a);
+      if(!found)return null;
+      r=await get(found);if(!r.ok)return null;
+      const owner=receipts.find(x=>mnlList(x).some(y=>y.id===a.id));
+      if(owner)await _mnlMutate(owner.id,l=>{const x=l.find(y=>y.id===a.id);if(x&&x.path===a.path)x.path=found;});
+    }
     const blob=new Blob([await r.arrayBuffer()],{type:a.mime||'application/octet-stream'});
     await dbPut('manuals',{id:a.id,blob,mime:a.mime||''});
     return blob;
@@ -155,15 +184,22 @@ async function mnlMigrateFlat(opts={}){
       const token=await _dbxToken();
       for(const [r,a] of todo){
         const ext=_mnlExt(a.path)||_mnlExt(a.fileName)||(_mnlIsPdf(a)?'pdf':'jpg'),base=_mnlFlatBase(r,a);
-        let moved='',why='';
+        let moved='',src=a.path,located=false;
         for(let i=1;i<=9&&!moved;i++){
           const to=`${dir}/${base}${i>1?` (${i})`:''}.${ext}`;
           const resp=await fetch('https://api.dropboxapi.com/2/files/move_v2',{method:'POST',headers:{'Authorization':'Bearer '+token,'Content-Type':'application/json'},
-            body:JSON.stringify({from_path:a.path,to_path:to,autorename:false,allow_ownership_transfer:false})});
+            body:JSON.stringify({from_path:src,to_path:to,autorename:false,allow_ownership_transfer:false})});
           if(resp.ok){moved=to;break;}
           const t=await resp.text();
-          if(t.includes('from_lookup/not_found')){res.notFound.push(a.path);why='nf';break;}   // 이미 없음 — path는 건드리지 않는다
-          if(!t.includes('conflict')){why=t.slice(0,160);console.warn('mnl migrate',t);res.errors.push(why);break;}
+          if(t.includes('from_lookup/not_found')){
+            if(located){res.notFound.push(a.path);break;}
+            const found=await _mnlLocate(token,a);               // 기억한 경로에 없다 — 폴더 이름이 바뀌었거나 옮겨졌는지 찾아본다
+            if(!found){res.notFound.push(a.path);break;}
+            located=true;
+            if(_pkey(found.replace(/\/[^/]*$/,''))===_pkey(dir)){moved=found;break;}   // 이미 설명서/ 바로 아래 — 옮기지 않고 경로만 바로잡는다
+            src=found;i--;continue;                                // 찾은 위치에서 다시 옮긴다
+          }
+          if(!t.includes('conflict')){console.warn('mnl migrate',t);res.errors.push(t.slice(0,160));break;}
         }
         if(moved){await _mnlMutate(r.id,l=>{const x=l.find(y=>y.id===a.id);if(x&&x.path===a.path)x.path=moved;});res.n++;mnlRefresh(r.id);}
       }
