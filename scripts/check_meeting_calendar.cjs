@@ -61,6 +61,26 @@ const ok=(name,cond,extra)=>{if(!cond)fails.push(name+(extra?` (${extra})`:''));
         await p.click('#mcalList .mcal-li:nth-child(3) [data-mcal-ln]');await p.waitForTimeout(150);
         await p.click('#mcalList .mcal-li:nth-child(1)');await p.waitForTimeout(250);
         ok(tag+'목록 줄 누르면 그 줄 바로 아래로 카드가 펼쳐짐',await cnt('#mcalPanel .mcal-dc')===1&&await p.evaluate(()=>{const sel=document.querySelector('#mcalList .mcal-li.sel'),pn=document.getElementById('mcalPanel');return !!sel&&sel.nextElementSibling===pn&&pn.parentElement.id==='mcalList';}));
+        { // 폰 목록 보기: 월 이동 줄만 헤더 밑에 고정(붙으면 줄·버튼이 작아짐), 맨 위로 오면 원래대로, 달력 보기는 고정 없음
+          await p.setViewportSize({width:390,height:520});await p.waitForTimeout(250);
+          const read=()=>p.evaluate(()=>{const sc=document.getElementById('detailBody'),R=e=>e.getBoundingClientRect(),nav=document.querySelector('.dpx-hist-month-nav'),q=document.querySelector('.mcal-q');
+            return {max:sc.scrollHeight-sc.clientHeight,st:Math.round(sc.scrollTop),navT:Math.round(R(nav).top-R(sc).top),navH:Math.round(R(nav).height),qB:Math.round(R(q).bottom-R(sc).top),stuck:document.getElementById('mcalRoot').classList.contains('stuck'),arr:Math.round(R(nav.querySelector('.dpx-hmn-arr')).width)};});
+          await p.evaluate(()=>{document.getElementById('detailBody').scrollTop=0});await p.waitForTimeout(150);
+          const k0=await read();
+          await p.evaluate(()=>{const s=document.getElementById('detailBody');s.scrollTop=s.scrollHeight});await p.waitForTimeout(250);
+          const k1=await read();
+          ok(tag+'폰 목록: 스크롤할 만큼 길다',k1.max>120,JSON.stringify(k1));
+          ok(tag+'폰 목록: 내리면 월 이동 줄만 헤더 바로 아래(스크롤 영역 맨 위)에 붙고 줄·버튼이 작아짐',k1.stuck&&Math.abs(k1.navT)<=1&&k1.navH<k0.navH&&k1.arr<k0.arr,JSON.stringify([k0,k1]));
+          ok(tag+'폰 목록: 검색칸은 스크롤로 올라가 사라짐',k1.qB<=1,JSON.stringify(k1));
+          await p.evaluate(()=>{document.getElementById('detailBody').scrollTop=0});await p.waitForTimeout(250);
+          const k2=await read();
+          ok(tag+'폰 목록: 맨 위로 오면 원래 크기',!k2.stuck&&k2.navH===k0.navH&&k2.arr===k0.arr,JSON.stringify(k2));
+          await p.click('#mcalVseg [data-mcal-view="cal"]');await p.waitForTimeout(200);
+          const k3=await p.evaluate(()=>getComputedStyle(document.querySelector('.dpx-hist-month-nav')).position);
+          ok(tag+'폰 달력 보기: 월 이동 줄 고정 없음',k3==='static',k3);
+          await p.click('#mcalVseg [data-mcal-view="list"]');await p.waitForTimeout(150);
+          await p.setViewportSize({width:390,height:900});await p.waitForTimeout(200);
+        }
         await p.click('#mcalVseg [data-mcal-view="cal"]');await p.waitForTimeout(150);
         ok(tag+'달력으로 돌아옴',await p.evaluate(()=>document.querySelector('.mcal-cal').getClientRects().length>0));
         await p.evaluate(()=>{_MCAL.sel='';mcalPaintGrid();mcalPaintPanel();}); // 뒤 검사가 날짜를 처음부터 누르도록 되돌림

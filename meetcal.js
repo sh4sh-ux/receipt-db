@@ -226,7 +226,7 @@ function mcalRender(body,eye,title,sub,periodSlot){
   sub.textContent='';
   const chev=d=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
   body.innerHTML=`<div class="dpx-root mcal" id="mcalRoot">
-    <div class="dpx-hist-month-nav"><div class="dpx-hmn-header"><button type="button" class="dpx-hmn-arr" data-mcal-mv="-1" aria-label="이전 달">${chev('m15 18-6-6 6-6')}</button><span class="dpx-hmn-label dpx-static" id="mcalLabel"></span><button type="button" class="dpx-hmn-arr" data-mcal-mv="1" aria-label="다음 달">${chev('m9 18 6-6-6-6')}</button><button type="button" class="dpx-hmn-all" id="mcalToday" data-mcal-today>오늘</button></div></div>
+    <div class="mcal-sent" id="mcalSent"></div><div class="dpx-hist-month-nav"><div class="dpx-hmn-header"><button type="button" class="dpx-hmn-arr" data-mcal-mv="-1" aria-label="이전 달">${chev('m15 18-6-6 6-6')}</button><span class="dpx-hmn-label dpx-static" id="mcalLabel"></span><button type="button" class="dpx-hmn-arr" data-mcal-mv="1" aria-label="다음 달">${chev('m9 18 6-6-6-6')}</button><button type="button" class="dpx-hmn-all" id="mcalToday" data-mcal-today>오늘</button></div></div>
     <div class="mcal-vseg" id="mcalVseg"><div class="mcal-vsg"><button type="button" data-mcal-view="cal" class="on">달력</button><button type="button" data-mcal-view="list">목록</button></div></div>
     <div class="mcal-flt"><div class="search-wrap mcal-q"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg><input id="mcalQ" type="text" autocomplete="off" placeholder="이름·초성으로 사람 거르기" aria-label="사람 거르기"><button type="button" class="search-clear" data-mcal-qx tabindex="-1" aria-label="입력 지우기"><svg width="8" height="8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button><div class="mcal-sug" id="mcalSug" hidden></div></div><div class="mcal-chips" id="mcalChips"></div></div>
     <div class="mcal-cal"><div class="mcal-dow"><span>일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span></div><div class="mcal-grid" id="mcalGrid"></div></div>
@@ -274,4 +274,11 @@ function mcalOpen(){
   });
   document.addEventListener('focusout',e=>{if(e.target&&e.target.id==='mcalQ')setTimeout(()=>{const b=document.getElementById('mcalSug');if(b&&document.activeElement!==document.getElementById('mcalQ')){b.hidden=true;}},160);});
   window.addEventListener('resize',()=>{if(_mcalOn&&document.getElementById('mcalRoot')){mcalPaintGrid();}});
+  // 폰 목록 보기: 월 이동 줄이 헤더 밑에 붙으면(스크롤해서 sentinel이 지나가면) .stuck — 줄 높이·버튼을 줄여 목록 공간을 넓힌다
+  document.addEventListener('scroll',e=>{
+    const sc=e.target;if(!sc||sc.id!=='detailBody')return;
+    const root=document.getElementById('mcalRoot'),sent=document.getElementById('mcalSent');if(!root||!sent)return;
+    const on=root.classList.contains('mcal-vl')&&sent.getBoundingClientRect().top<sc.getBoundingClientRect().top-1;
+    if(root.classList.contains('stuck')!==on)root.classList.toggle('stuck',on);
+  },{capture:true,passive:true});
 })();

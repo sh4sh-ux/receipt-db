@@ -103,3 +103,11 @@
 .mcal-pr{display:contents}
 .mcal-dh .dpx-rc-date{grid-column:1;grid-row:1;margin-bottom:6px}
 .mcal-pr .dpx-rc-total{grid-column:2;grid-row:1;margin-bottom:6px}
+/* 폰 목록 보기: 월 이동 줄만 헤더 바로 아래에 고정(top:-18px = 스크롤 영역 .main-body의 위쪽 안여백 18px — sticky는 안여백 안쪽에서 붙으므로 상쇄)(검색칸·[달력|목록]은 스크롤과 함께 올라감). 붙으면(.stuck) 줄 높이·버튼을 줄인다. 달력 보기는 고정 없음 */
+.mcal-sent{height:0}
+@media(max-width:780px){
+  .mcal.mcal-vl .dpx-hist-month-nav{position:sticky;top:-18px;z-index:6;background:var(--card);margin-bottom:0;padding-bottom:8px}
+  .mcal.mcal-vl.stuck .dpx-hist-month-nav{padding-bottom:0;box-shadow:0 1px 0 var(--sep)}
+  .mcal.mcal-vl.stuck .dpx-hmn-header{padding:6px 0}
+  .mcal.mcal-vl.stuck .dpx-hmn-arr{width:28px;height:28px}
+}
