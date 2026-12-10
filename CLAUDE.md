@@ -25,7 +25,7 @@
 - `icons/` — PWA 아이콘(`icon-192/512.png`, `apple-touch-icon.png`) + 카테고리 `icons/categories/*.svg` 16종
 - `scripts/check_app.py` — 릴리스 검사(버전·README·`CACHE_NAME` 일치, 오프라인 파일·아이콘, **Dropbox 삭제·덮어쓰기 금지 규칙**). **push 전에 실행**
 - `scripts/check_*.cjs` — Playwright·Node 검사(배포 버튼은 `check_app.py`만 돌리므로 **push 전에 직접 돌릴 것**). 크롬 경로는 `CHROMIUM_PATH` 또는 `/usr/bin/chromium`, `NODE_PATH`에 playwright 위치. 서비스워커가 열린 화면을 새로고침하면 검사 상태가 사라지므로 새 검사는 `serviceWorkers:'block'`으로 컨텍스트를 만든다(`check_service_worker_update`만 허용).
-  `check_prepaid`(선불권 계산) · `check_duplicate_photo`(복사본 사진) · `check_detail_item_reorder`(품목 순서) · `check_detail_draft_total`(상세 합계) · `check_period_layout`(월 탐색·범례) · `check_date_picker`(날짜·시간 선택기 — 마지막 단계가 옆 폴더의 더치페이 앱 `../dutch-pay`를 필요로 함) · `check_service_worker_update`(자동 갱신·입력 중 보류) · `check_today_date`(한국 시간 새벽 오늘 날짜) · `check_person_summary`(사람 탭 요약 — 월 이동·범위 칩·카드/표 펼침·기존 창 연결) · `check_search_spec`(검색 규격별 단가·띄어쓰기 검색) · `check_manual`(설명서 — 가짜 Dropbox·DB 업그레이드·검색·칩) · `check_manual_sync`(설명서 경로 × 동기화 머지 — 가짜 기기 A·B·C) · `check_meeting_calendar`(만남 달력 — 칩 진입·만난 날·날짜 목록·이름 접힘/펼침·사람 거르기·사람 탭 횟수 일치)
+  `check_prepaid`(선불권 계산) · `check_duplicate_photo`(복사본 사진) · `check_detail_item_reorder`(품목 순서) · `check_detail_draft_total`(상세 합계) · `check_period_layout`(월 탐색·범례) · `check_date_picker`(날짜·시간 선택기 — 마지막 단계가 옆 폴더의 더치페이 앱 `../dutch-pay`를 필요로 함) · `check_service_worker_update`(자동 갱신·입력 중 보류) · `check_today_date`(한국 시간 새벽 오늘 날짜) · `check_person_summary`(사람 탭 요약 — 월 이동·범위 칩·카드/표 펼침·기존 창 연결) · `check_search_spec`(검색 규격별 단가·띄어쓰기 검색) · `check_manual`(설명서 — 가짜 Dropbox·DB 업그레이드·검색·칩) · `check_manual_sync`(설명서 경로 × 동기화 머지 — 가짜 기기 A·B·C) · `check_pay_detail`(결제수단 기타 + 결제 상세 — 포인트 결제 기록) · `check_meeting_calendar`(만남 달력 — 칩 진입·만난 날·날짜 목록·이름 접힘/펼침·사람 거르기·사람 탭 횟수 일치)
 - `scripts/receipt_png_to_receipt_db.py` — PNG/JPG 영수증 스크린샷 자동 등록 (맥에서 실행)
 - `scripts/extract_category_svgs.py` — 이전 Illustrator SVG 정리 도구. 확인 적용된 숙박 자산은 덮어쓰지 않도록 제외
 - `.github/workflows/deploy.yml` — **'영수증 배포' 버튼**(workflow_dispatch). 사용자가 GitHub → Actions → 영수증 배포 → Run workflow로 직접 배포한다(검사 후 작업 브랜치를 main에 fast-forward). 일회성 패치 3개는 삭제(v4.57 이후)
@@ -223,6 +223,7 @@ P오플레 클래식 플레인 1+1 680.0g | 1 | 3,980 | 3,980
 ```
 - 파서 `parseReceiptText`가 읽는 줄: 매장명·일자(날짜)·시간·총액(합계)·결제수단·품목 줄. `카테고리`·`결제자` 줄은 읽지 않는다(카테고리는 자동 분류, 결제자는 기본 '내 이름').
 - ⚠️ **붙여넣기 줄바꿈이 사라져도 읽는다**(v4.53): ChatGPT 화면에서 복사하면 줄바꿈이 빠진다 — `_unflattenReceiptText`가 라벨(`매장명:`·`일자:`…) 앞과 품목 뒤(`| 수량 | 단가 | 금액` 꼴)에서 줄을 다시 나눈다. 파서를 고칠 땐 줄바꿈 없는 글도 같이 시험할 것.
+- **포인트 결제(v6.32)**: 포인트·적립금·머니로 낸 금액은 총액에서 빼지 않고 행으로도 넣지 않는다(검색이 포인트를 할인으로 계산해 전액 포인트 결제가 0원이 된다). 결제수단 `포인트(네이버페이 포인트)` → 기타 + `paymentDetail`(상세 화면 `결제 상세` 칸). 쿠폰·할인 행 이름엔 상품 이름을 넣는다(`_netItemAmounts`가 이름으로 상품에 붙인다).
 - 쉼표는 천 단위만, 할인/쿠폰은 금액에 `-`. 품목 합계 ≠ 총액이면 경고(저장은 가능 — 사용자 판단).
 
 ## Phase 단계
@@ -533,7 +534,7 @@ v2.32까지는 감시 폴더를 아예 분리해 두었지만(맥=`01_Personal/�
 - 문장 속 이름 뒤 조사(이/가·과/와)는 **`_psnJosa(이름,'이','가')`로 붙인다**(받침 기준) — '이'로 고정하지 말 것(v4.40, '어머니이 …').
 
 ## 현재 상태 (2026-10-29 기준)
-- **버전 `v6.31`**. GitHub `sh4sh-ux/receipt-db`(GitHub Pages 배포). v4.64~는 Claude Code 웹 세션, v4.85~v5.28(PR #120~#163)은 Codex가 작업했다 — 두 곳에서 번갈아 작업하므로 **시작할 때 `git fetch` 후 `origin/main`을 기준으로** 브랜치를 맞출 것(브랜치가 낡아 있었다).
+- **버전 `v6.32`**. GitHub `sh4sh-ux/receipt-db`(GitHub Pages 배포). v4.64~는 Claude Code 웹 세션, v4.85~v5.28(PR #120~#163)은 Codex가 작업했다 — 두 곳에서 번갈아 작업하므로 **시작할 때 `git fetch` 후 `origin/main`을 기준으로** 브랜치를 맞출 것(브랜치가 낡아 있었다).
 - 데이터: 실데이터 백업 기준(2026-09-27 점검) 영수증 151건(2025-03 ~ 2026-09), 사진 142장, 선불권 사용. 3,000건 가상 데이터에서도 목록 0.01초·검색 0.1초·사람 화면 0.4초(데스크탑).
 
 ### 작업 흐름 (Claude Code 웹 세션)
