@@ -679,6 +679,7 @@ svg{display:block;flex-shrink:0;}
 .kvs-opt.on{background:var(--blue-bg);color:var(--blue-txt);font-weight:600;}
 .kvs-opt.adv{color:var(--blue);font-weight:600;}
 .kvs-sep{height:1px;margin:4px 4px;background:var(--sep);}
+#dPayDetKv[hidden]{display:none}
 .kvs-sub{margin-top:2px;font-size:12.5px;font-weight:600;color:var(--blue);}
 
 .addadv-line{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 14px;border-radius:var(--rm);background:var(--blue-bg);}
@@ -3522,7 +3523,7 @@ body.picker-modal-open{overscroll-behavior:none;}
                       <option value="cash">현금</option>
                       <option value="transfer">계좌이체</option>
                       <option value="other">기타</option>
-                    </select>
+                    </select><div class="kvs-sub" id="addPaySub" hidden></div>
                   </div>
                   <div class="full addadv-line" id="addAdvLine" hidden></div>
                   <div class="kv full addx-ppl-kv"><div class="kv-lbl">참석자</div><input id="participantsInp" class="kv-inp" type="text" placeholder="예: 철수, 영희, 민준" autocomplete="off"/></div>
@@ -6127,7 +6128,7 @@ const GPT_PROMPT=`이 영수증을 정확히 아래 형식으로만 정리해줘
 일자: YYYY.MM.DD
 시간: HH:MM
 총액: ##,###원
-결제수단: 카드 또는 현금 또는 계좌이체 또는 포인트
+결제수단: 카드 또는 현금 또는 계좌이체 또는 포인트(포인트 이름)
 판매처: 오픈마켓 이름
 
 품목명 | 수량 | 단가 | 금액
@@ -6140,7 +6141,7 @@ const GPT_PROMPT=`이 영수증을 정확히 아래 형식으로만 정리해줘
 - 시간은 영수증에 찍힌 결제(거래) 시각을 24시간제로 적어줘. '결제일자'·'거래일시'처럼 날짜 옆에 시각이 붙어 있으면 그 시각을 써. 영수증에 시간이 없으면 시간 줄을 빼줘.
 - 판매처는 쿠팡·11번가·G마켓·옥션·네이버 스마트스토어·SSG·티몬·위메프·알리·테무 같은 오픈마켓·온라인몰에서 산 경우에만 그 이름을 적고(네이버페이·카카오페이·토스페이 같은 결제 서비스 영수증이어도 상품 주문번호·판매자 정보가 있으면 어느 몰인지 판단해서 적어줘), 오프라인 매장이거나 모르겠으면 판매처 줄을 통째로 빼줘.
 - 결제 서비스(네이버파이낸셜·카카오페이·토스페이 등)나 PG사가 가맹점으로 찍혀 있고 '판매자 정보'가 따로 있으면, 매장명에는 가맹점이 아니라 판매자 상호를 적어줘.
-- 총액은 상품 합계가 아니라 할인·쿠폰을 반영한 최종 결제금액(= 품목 금액 합계)으로 적어줘. 포인트·적립금·머니·예치금으로 낸 금액은 빼지 말고 총액에 포함해줘(전액 포인트로 결제했어도 총액은 0원이 아니야). 그런 경우 결제수단은 '포인트'로 적어줘.
+- 총액은 상품 합계가 아니라 할인·쿠폰을 반영한 최종 결제금액(= 품목 금액 합계)으로 적어줘. 포인트·적립금·머니·예치금으로 낸 금액은 빼지 말고 총액에 포함해줘(전액 포인트로 결제했어도 총액은 0원이 아니야). 그런 경우 결제수단은 '포인트(포인트 이름)'으로 적어줘(예: 포인트(네이버페이 포인트)).
 - 품목명, 옵션(사이즈 포함), 단가가 모두 같은 상품이 여러 줄이면 반드시 한 줄로 합쳐줘.
 - 같은 상품을 합칠 때 수량은 합산하고 금액은 단가 × 수량으로 계산해줘.
 - 금액을 수량으로 나누어 떨어지면 단가 = 금액 ÷ 수량으로 적고, 나누어 떨어지지 않으면(예: 6개 18,130원) 수량 1·단가 = 금액으로 한 줄에 합치고 품목명 뒤에 개수를 붙여줘(예: 오렌지 6개 | 1 | 18,130 | 18,130).
@@ -6218,7 +6219,9 @@ function parseReceiptText(raw){
       if(/현금/.test(v))out.payMethod='cash';
       else if(/카드/.test(v))out.payMethod='card';
       else if(/계좌|이체|송금/.test(v))out.payMethod='transfer';
-      else if(v)out.payMethod='other';
+      else if(v){out.payMethod='other';
+        const m=v.match(/[\(（]\s*([^)）]+?)\s*[\)）]/);const d=m?m[1]:(v==='기타'?'':v);
+        if(d)out.payDetail=d;}   // '포인트(네이버페이 포인트)' → 기타 + 결제 상세 '네이버페이 포인트'
       continue;
     }
     // 헤더 라인 무시
@@ -7630,6 +7633,7 @@ let _currentParsed=null;
 let _addAdvRender=()=>{},_addAdvReset=()=>{};
 const _addAdvPerson=()=>normalizeName(document.getElementById('addAdvPerson')?.value||'');
 let _pasteComposing=false;
+let _addPayDetail='';   // 붙여넣은 글에서 읽은 결제 상세(결제수단이 '기타'일 때만 저장) — 예: 네이버페이 포인트
 let _catAutoFilled=false;  // 카테고리가 자동 채워진 상태인지
 
 function _setAddSaveState(disabled,message,{warn=false}={}){
@@ -7762,6 +7766,7 @@ function updatePreview(){
     }
   }
   // 결제수단도 붙여넣기만으로 채운다 — 폰에서 손으로 고르는 단계를 없애기 위함.
+  if(p){_addPayDetail=p.payDetail||'';_addPaySubSync();}
   if(p&&p.payMethod){
     const sel=document.getElementById('payMethod');
     if(sel&&sel.value!==p.payMethod){
@@ -8312,6 +8317,7 @@ const _addSaveCore=async()=>{
     store:(p.store||'').trim(),
     category:finalCat,
     paymentMethod:document.getElementById('payMethod').value,
+    paymentDetail:document.getElementById('payMethod').value==='other'?(_addPayDetail||''):'',
     paidBy:document.getElementById('payerInp').value.trim()||getMyName(),
     total:p.total||0,
     items:cleanItems,
@@ -8765,6 +8771,7 @@ function clearInputs(){
   document.getElementById('gyeongjoFields').style.display='none';
   clearPhoto();
   _currentParsed=null;
+  _addPayDetail='';
   _catAutoFilled=false;
   _updateCatHint();
   updatePreview();
@@ -8937,6 +8944,15 @@ function _gjPerson(){return (document.getElementById('gjPersonInp').value||'').t
   gjPerson.addEventListener('input',_updateGjHint);
   gjRel.addEventListener('input',_updateGjHint);
 })();
+document.addEventListener('change',e=>{ // 상세: 결제수단이 '기타'일 때만 결제 상세 칸을 보인다
+  const t=e.target;if(!t||!t.matches||!t.matches('select[data-field="paymentMethod"]'))return;
+  const kv=document.getElementById('dPayDetKv');if(kv)kv.hidden=!(t.value==='other'||(kv.querySelector('input')||{}).value);
+});
+function _addPaySubSync(){ // 결제수단 칸 아래: 기타 + 결제 상세가 있으면 그 글자(예: 네이버페이 포인트)
+  const el=document.getElementById('addPaySub'),sel=document.getElementById('payMethod');if(!el||!sel)return;
+  const on=sel.value==='other'&&!!_addPayDetail;el.hidden=!on;el.textContent=on?_addPayDetail:'';
+}
+document.addEventListener('change',e=>{if(e.target&&e.target.id==='payMethod')_addPaySubSync();});
 function _freshAddScreen(){
   if(_addSaving)return;
   const direct=_inputMode==='direct';
@@ -12405,6 +12421,7 @@ async function renderDetail(){
       ${detailCategoryKvHtml(r.category||'')}
       <div class="kv"><div class="kv-lbl">결제자</div><select id="dPayerSel" class="kv-inp" aria-label="결제자"></select><input type="hidden" class="kv-inp" id="dPayerInp" data-field="paidBy" value="${escapeHtml(r.paidBy||'')}"/></div>
       ${kvHtml('결제수단','paymentMethod',r.paymentMethod||'card','select',[['card','카드'],['cash','현금'],['transfer','계좌이체'],['other','기타']])}
+      <div class="kv" id="dPayDetKv"${(r.paymentMethod==='other'||r.paymentDetail)?'':' hidden'}><div class="kv-lbl">결제 상세</div><input class="kv-inp" type="text" data-field="paymentDetail" value="${escapeHtml(r.paymentDetail||'')}" placeholder="예: 네이버페이 포인트"/></div>
       <div class="kv full">
         <div class="kv-lbl">참석자</div>
         <input id="dParticipants" class="kv-inp" type="text" value="${escapeHtml((r.participants||[]).join(', '))}" placeholder="예: 철수, 영희, 민준"/>
@@ -12856,7 +12873,7 @@ function _receiptCopyText(r){
   const head=[`매장명: ${r.store||''}`,`일자: ${(r.date||'').replace(/-/g,'.')}`];
   if(r.time)head.push(`시간: ${r.time}`);
   head.push(`총액: ${fmtMoney(r.total||0)}원`);
-  if(pm)head.push(`결제수단: ${pm}`);
+  if(pm)head.push(`결제수단: ${pm}${r.paymentMethod==='other'&&r.paymentDetail?`(${r.paymentDetail})`:''}`);
   if((r.tags||[]).includes('오픈마켓')){const mk=(r.tags||[]).find(x=>OPEN_MARKETS.some(([n])=>n===x));if(mk)head.push(`판매처: ${mk}`);}
   const lines=(r.items||[]).map(it=>`${String(it.name||'').replace(/\|/g,'/')} | ${it.quantity||0} | ${fmtMoney(it.unitPrice||0)} | ${(it.amount||0)===0?'증정품':fmtMoney(it.amount)}`);
   return head.join('\n')+'\n\n품목명 | 수량 | 단가 | 금액\n\n'+lines.join('\n');
