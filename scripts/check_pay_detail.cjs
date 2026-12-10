@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // 결제수단 '기타' + 결제 상세(포인트 결제 기록) 검사 — 1280·390
-// '결제수단: 포인트(네이버페이 포인트)' 붙여넣기 → 기타 + 상세 읽기·추가 화면 보조 글·저장 시 paymentDetail·상세 칸 표시/수정/저장·복사 글·검색 단가(포인트 행 없이 쿠폰 반영).
+// '결제수단: 포인트(네이버페이 포인트)' 붙여넣기 → 기타 + 상세 읽기 · 결제수단 칸 안 세부 수단(목록: 포인트·상품권·쿠폰·간편결제·직접 입력)·저장 시 paymentDetail·상세 칸 표시/수정/저장·복사 글·검색 단가(포인트 행 없이 쿠폰 반영).
 const {chromium}=require('playwright');
 const http=require('http'),fs=require('fs'),path=require('path');
 const root=path.resolve(__dirname,'..'),port=4186;
@@ -35,13 +35,23 @@ const T=`매장명: 애경본사직영몰
       ok(tag+'파서: 포인트(이름) → 기타 + 상세 "네이버페이 포인트"·총액 18,900',pr.pm==='other'&&pr.pd==='네이버페이 포인트'&&pr.total===18900,JSON.stringify(pr));
       ok(tag+'파서: 카드/기타만 적으면 상세 없음, 괄호 없는 포인트는 그 글자',pr.pm2===''&&pr.pm3===''&&pr.pm4==='포인트',JSON.stringify(pr));
       // 추가 화면: 붙여넣기 → 결제수단 기타·보조 글 → 저장
-      await p.evaluate(()=>{switchTab('add');});await p.waitForTimeout(300);
+      await p.evaluate(()=>{switchTab('input');});await p.waitForTimeout(300);
       await p.evaluate(t=>{const ta=document.getElementById('pasteTa');ta.value=t;ta.dispatchEvent(new Event('input',{bubbles:true}));},T);await p.waitForTimeout(500);
-      const ad=await p.evaluate(()=>({pm:document.getElementById('payMethod').value,sub:document.getElementById('addPaySub').textContent,subVis:!document.getElementById('addPaySub').hidden}));
-      ok(tag+'추가 화면: 결제수단 기타·아래에 네이버페이 포인트',ad.pm==='other'&&ad.sub==='네이버페이 포인트'&&ad.subVis,JSON.stringify(ad));
+      const ad=await p.evaluate(()=>{const kv=document.getElementById('payMethod').closest('.kv-pm'),sub=kv.querySelector('.pm-sub'),tx=kv.querySelector('.pm-sub-txt'),ss=kv.querySelector('.pm-sub-sel');return {pm:document.getElementById('payMethod').value,on:kv.classList.contains('pm-on'),subVis:sub.getClientRects().length>0,txVis:tx.getClientRects().length>0,txv:tx.value,ssv:ss.value};});
+      ok(tag+'추가 화면: 결제수단 기타·칸 안 오른쪽(폰은 아래)에 세부 수단=직접 입력 "네이버페이 포인트"',ad.pm==='other'&&ad.on&&ad.subVis&&ad.txVis&&ad.txv==='네이버페이 포인트'&&ad.ssv==='__custom',JSON.stringify(ad));
+      // 위치: 칸이 좁아 PC·폰 모두 '기타' 아래 한 줄, 칸 밖으로 안 나감
+      const pos=await p.evaluate(()=>{const kv=document.getElementById('payMethod').closest('.kv-pm'),m=kv.querySelector('select.pm-main').getBoundingClientRect(),sb=kv.querySelector('.pm-sub').getBoundingClientRect(),k=kv.getBoundingClientRect(),tx=kv.querySelector('.pm-sub-txt').getBoundingClientRect();return {below:sb.top>=m.bottom-1,inside:sb.left>=k.left&&sb.right<=k.right+1&&sb.bottom<=k.bottom+1,txW:Math.round(tx.width)};});
+      ok(tag+'세부 수단이 결제수단 아래·칸 안·입력칸 폭 충분',pos.below&&pos.inside&&pos.txW>=100,JSON.stringify(pos));
+      // 세부 수단 목록 열기(칸 오른쪽을 누름) → 5개 선택지·제목 '세부 수단 선택'
+      await p.evaluate(()=>{const b=document.querySelector('#payMethod').closest('.kv-pm').querySelector('.pm-sub-btn');b.click();});await p.waitForTimeout(200);
+      const pop=await p.evaluate(()=>{const pp=document.querySelector('.kvs-pop');return pp?{t:pp.querySelector('.kvs-title').textContent,o:[...pp.querySelectorAll('.kvs-opt')].map(x=>x.textContent.trim())}:null;});
+      ok(tag+'세부 수단 목록: 선택 안 함·포인트·상품권·쿠폰·간편결제·직접 입력',!!pop&&pop.t==='세부 수단 선택'&&pop.o.join('|')==='선택 안 함|포인트|상품권·쿠폰|간편결제 (페이·머니)|직접 입력…',JSON.stringify(pop));
+      await p.evaluate(()=>{[...document.querySelectorAll('.kvs-pop .kvs-opt')].find(x=>x.textContent.trim()==='포인트').click();});await p.waitForTimeout(200);
+      const pt=await p.evaluate(()=>{const kv=document.getElementById('payMethod').closest('.kv-pm');return {txv:kv.querySelector('.pm-sub-txt').value,ssv:kv.querySelector('.pm-sub-sel').value,txHidden:kv.querySelector('.pm-sub-txt').hidden,shown:kv.querySelector('.pm-sub-sel').selectedOptions[0].textContent};});
+      ok(tag+'목록에서 포인트 고르면 값 "포인트"·입력칸은 숨김',pt.txv==='포인트'&&pt.ssv==='pt'&&pt.txHidden&&pt.shown==='포인트',JSON.stringify(pt));
       await p.evaluate(()=>{const s=document.getElementById('payMethod');s.value='card';s.dispatchEvent(new Event('change',{bubbles:true}));});
-      ok(tag+'추가 화면: 카드로 바꾸면 보조 글 숨김',await p.evaluate(()=>document.getElementById('addPaySub').hidden));
-      await p.evaluate(()=>{const s=document.getElementById('payMethod');s.value='other';s.dispatchEvent(new Event('change',{bubbles:true}));});
+      ok(tag+'추가 화면: 카드로 바꾸면 세부 수단 숨김',await p.evaluate(()=>{const kv=document.getElementById('payMethod').closest('.kv-pm');return kv.querySelector('.pm-sub').hidden&&!kv.classList.contains('pm-on');}));
+      await p.evaluate(()=>{const s=document.getElementById('payMethod');s.value='other';s.dispatchEvent(new Event('change',{bubbles:true}));const kv=s.closest('.kv-pm'),ss=kv.querySelector('.pm-sub-sel');ss.value='__custom';ss.dispatchEvent(new Event('change',{bubbles:true}));const tx=kv.querySelector('.pm-sub-txt');tx.value='네이버페이 포인트';tx.dispatchEvent(new Event('input',{bubbles:true}));});
       await p.evaluate(()=>{window.confirm=()=>true;});
       const before=await p.evaluate(()=>receipts.length);
       await p.evaluate(()=>{const b=document.getElementById('saveBtn')||document.querySelector('#viewInput [data-save], .primary-btn');b&&b.click();});await p.waitForTimeout(900);
@@ -53,14 +63,16 @@ const T=`매장명: 애경본사직영몰
       ok(tag+'저장: 총액 18,900·결제수단 기타·결제 상세 저장',!!rec&&rec.total===18900&&rec.paymentMethod==='other'&&rec.paymentDetail==='네이버페이 포인트',JSON.stringify(rec&&{t:rec.total,m:rec.paymentMethod,d:rec.paymentDetail}));
       if(rec){
         await p.evaluate(async id=>{await loadAll();selectedId=id;switchTab('list');await renderDetail();},rec.id);await p.waitForTimeout(500);
-        const dt=await p.evaluate(()=>{const kv=document.getElementById('dPayDetKv'),i=kv&&kv.querySelector('input');return {vis:!!kv&&kv.getClientRects().length>0,val:i?i.value:null};});
-        ok(tag+'상세: 결제 상세 칸이 보이고 값 표시',dt.vis&&dt.val==='네이버페이 포인트',JSON.stringify(dt));
-        await p.evaluate(()=>{const i=document.querySelector('#dPayDetKv input');i.value='네이버페이 머니';i.dispatchEvent(new Event('input',{bubbles:true}));i.dispatchEvent(new Event('change',{bubbles:true}));});
+        const dt=await p.evaluate(()=>{const kv=document.querySelector('#detailBody .kv-pm'),tx=kv.querySelector('.pm-sub-txt');return {on:kv.classList.contains('pm-on'),vis:kv.querySelector('.pm-sub').getClientRects().length>0,val:tx.value,txVis:tx.getClientRects().length>0,ss:kv.querySelector('.pm-sub-sel').value};});
+        ok(tag+'상세: 결제수단 칸 안에 세부 수단(직접 입력 값 "네이버페이 포인트")',dt.on&&dt.vis&&dt.val==='네이버페이 포인트'&&dt.txVis&&dt.ss==='__custom',JSON.stringify(dt));
+        await p.evaluate(()=>{const kv=document.querySelector('#detailBody .kv-pm'),ss=kv.querySelector('.pm-sub-sel');ss.value='gift';ss.dispatchEvent(new Event('change',{bubbles:true}));});await p.waitForTimeout(150);
+        const dirty=await p.evaluate(()=>{const b=[...document.querySelectorAll('button')].find(x=>x.textContent.trim()==='저장'&&x.getClientRects().length);return b?!b.disabled:null;});
+        ok(tag+'상세: 세부 수단을 바꾸면 저장 가능(변경 감지)',dirty!==false,String(dirty));
         await p.evaluate(()=>{const b=[...document.querySelectorAll('button')].find(x=>x.textContent.trim()==='저장'&&x.getClientRects().length);b&&b.click();});await p.waitForTimeout(700);
         const rd=await p.evaluate(async id=>(await dbGet('receipts',id)).paymentDetail,rec.id);
-        ok(tag+'상세: 결제 상세 수정 후 저장',rd==='네이버페이 머니',String(rd));
+        ok(tag+'상세: 세부 수단을 상품권·쿠폰으로 바꿔 저장',rd==='상품권·쿠폰',String(rd));
         const cp=await p.evaluate(id=>_receiptCopyText(receipts.find(r=>r.id===id)),rec.id);
-        ok(tag+'내용 복사: 결제수단: 기타(네이버페이 머니)',/결제수단: 기타\(네이버페이 머니\)/.test(cp),cp.split('\n')[4]);
+        ok(tag+'내용 복사: 결제수단: 기타(상품권·쿠폰)',/결제수단: 기타\(상품권·쿠폰\)/.test(cp),cp.split('\n')[4]);
         const sc=await p.evaluate(id=>{const r=receipts.find(x=>x.id===id);const n=_netItemAmounts(r);return n.rows.map(x=>x.net);},rec.id);
         ok(tag+'검색 단가: 스크럽 워시 할인 반영 18,900(포인트 행 없음)',sc[0]===18900,JSON.stringify(sc));
       }
@@ -69,5 +81,5 @@ const T=`매장명: 애경본사직영몰
     }
   }finally{await browser.close();server.close();}
   if(fails.length){console.log('FAIL:\n - '+fails.join('\n - '));process.exit(1);}
-  console.log('OK: 결제 상세(기타 + 포인트 이름) — 파서·추가 화면·저장·상세 칸·복사 글·검색 단가 (1280·390)');
+  console.log('OK: 결제수단 기타 + 세부 수단 — 파서·추가 화면(칸 안 세부 수단)·저장·상세·복사 글·검색 단가 (1280·390)');
 })();

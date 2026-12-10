@@ -59,7 +59,7 @@
 // 설치형 앱은 온라인에서 항상 최신 문서를 먼저 받고, 연결이 끊긴 경우에만
 // 버전별 앱 셸 캐시로 되돌아간다. 새 워커가 활성화되면 열린 옛 문서를 한 번만 자동 갱신한다.
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'||location.hostname==='127.0.0.1')){
-  const _swVersion='v6.32';
+  const _swVersion='v6.33';
   let _swRegistration=null,_swReloading=false;
   const _checkAppUpdate=async()=>{
     try{
@@ -667,6 +667,18 @@ svg{display:block;flex-shrink:0;}
 
 .detail-kv-grid .kv>select.kv-inp{pointer-events:none;}
 .detail-kv-grid .kv:has(>select.kv-inp:not(:disabled)){cursor:pointer;}
+.kv-pm{cursor:pointer;}
+.kv-pm .pm-row{display:flex;flex-direction:column;align-items:stretch;min-width:0;}
+.kv-pm select.kv-inp{pointer-events:none;}
+.kv-pm select.pm-main{width:100%;}
+/* 기타를 고르면 같은 칸 안 '기타' 아래에 세부 수단 한 줄(칸이 좁아 옆에 나란히 두면 글자가 잘린다 — PC·폰 공통) */
+.kv-pm .pm-sub{display:flex;align-items:center;min-width:0;margin-top:6px;padding-top:6px;border-top:1px solid var(--sep);color:var(--blue);font-weight:600;}
+.kv-pm .pm-sub[hidden]{display:none;}
+.kv-pm .pm-sub select.kv-inp,.kv-pm .pm-sub-txt{color:inherit;font-weight:inherit;min-width:0;}
+.kv-pm .pm-sub-txt{pointer-events:auto;cursor:text;}
+.kv-pm .pm-sub-txt[hidden],.kv-pm .pm-sub-sel[hidden],.kv-pm .pm-sub-btn[hidden]{display:none;}
+.kv-pm .pm-sub-btn{flex:none;border:0;background:none;color:var(--label3);padding:2px 0 2px 6px;cursor:pointer;display:inline-flex;margin-left:auto;}
+.kv-pm .kvs-pop{left:auto;right:-1px;min-width:220px;}
 .kv.kvs-open{position:relative;border-color:var(--blue);}
 .kvs-pop{position:absolute;z-index:40;top:calc(100% + 8px);left:-1px;right:-1px;padding:0 6px 6px;background:var(--card);border:1px solid var(--sep2);border-radius:14px;box-shadow:var(--app-shadow);cursor:default;}
 .kvs-pop.up{top:auto;bottom:calc(100% + 8px);}
@@ -679,7 +691,6 @@ svg{display:block;flex-shrink:0;}
 .kvs-opt.on{background:var(--blue-bg);color:var(--blue-txt);font-weight:600;}
 .kvs-opt.adv{color:var(--blue);font-weight:600;}
 .kvs-sep{height:1px;margin:4px 4px;background:var(--sep);}
-#dPayDetKv[hidden]{display:none}
 .kvs-sub{margin-top:2px;font-size:12.5px;font-weight:600;color:var(--blue);}
 
 .addadv-line{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 14px;border-radius:var(--rm);background:var(--blue-bg);}
@@ -3517,13 +3528,13 @@ body.picker-modal-open{overscroll-behavior:none;}
                     <div class="cat-picker-popover detail-cat-popover" id="catPickerPopover" role="listbox" aria-label="카테고리 선택" hidden></div>
                   </div>
                   <div class="kv"><div class="kv-lbl">결제자</div><select id="addPayerSel" class="kv-inp" aria-label="결제자"></select><div class="kvs-sub" id="addAdvSub" hidden></div><input type="hidden" id="payerInp"/><input type="hidden" id="addAdvPerson"/></div>
-                  <div class="kv"><div class="kv-lbl">결제수단</div>
-                    <select id="payMethod" class="kv-inp" aria-label="결제수단">
+                  <div class="kv kv-pm"><div class="kv-lbl">결제수단</div>
+                    <div class="pm-row"><select id="payMethod" class="kv-inp pm-main" aria-label="결제수단">
                       <option value="card">카드</option>
                       <option value="cash">현금</option>
                       <option value="transfer">계좌이체</option>
                       <option value="other">기타</option>
-                    </select><div class="kvs-sub" id="addPaySub" hidden></div>
+                    </select><div class="pm-sub" hidden><select class="kv-inp pm-sub-sel" aria-label="세부 수단" data-kvs-title="세부 수단"></select><input type="text" class="kv-inp pm-sub-txt" placeholder="예: 네이버페이 포인트" autocomplete="off" hidden/><button type="button" class="pm-sub-btn" aria-label="세부 수단 목록" hidden><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></div></div>
                   </div>
                   <div class="full addadv-line" id="addAdvLine" hidden></div>
                   <div class="kv full addx-ppl-kv"><div class="kv-lbl">참석자</div><input id="participantsInp" class="kv-inp" type="text" placeholder="예: 철수, 영희, 민준" autocomplete="off"/></div>
@@ -4909,7 +4920,7 @@ body.picker-modal-open{overscroll-behavior:none;}
 //   ⑧ 분담 칩 여백. ⑨ 참석 내역 인원/분담금 우측정렬. ⑩ 전역 tabular-nums(더치페이식 숫자·콤마 정렬).
 // v3.35 — 사람별 분담 정확도: 한턱(treat)·깍두기(splitExclude/제외) + '참석자별 분담'→'사람별 분담'(적응형
 //   부제) + 이름 클릭→인물 검색. 계산은 _receiptShare/_participantSplit 단일 진실원으로 통일.
-const APP_VERSION='v6.32';
+const APP_VERSION='v6.33';
 
 const _desktopPickerMq=window.matchMedia('(hover:hover) and (pointer:fine)');
 const THEME_STORAGE_KEY='receiptDbTheme';
@@ -7633,7 +7644,6 @@ let _currentParsed=null;
 let _addAdvRender=()=>{},_addAdvReset=()=>{};
 const _addAdvPerson=()=>normalizeName(document.getElementById('addAdvPerson')?.value||'');
 let _pasteComposing=false;
-let _addPayDetail='';   // 붙여넣은 글에서 읽은 결제 상세(결제수단이 '기타'일 때만 저장) — 예: 네이버페이 포인트
 let _catAutoFilled=false;  // 카테고리가 자동 채워진 상태인지
 
 function _setAddSaveState(disabled,message,{warn=false}={}){
@@ -7766,13 +7776,13 @@ function updatePreview(){
     }
   }
   // 결제수단도 붙여넣기만으로 채운다 — 폰에서 손으로 고르는 단계를 없애기 위함.
-  if(p){_addPayDetail=p.payDetail||'';_addPaySubSync();}
   if(p&&p.payMethod){
     const sel=document.getElementById('payMethod');
     if(sel&&sel.value!==p.payMethod){
       sel.value=p.payMethod;
       sel.dispatchEvent(new Event('change',{bubbles:true}));   // 결제상세 드롭다운 갱신
     }
+    const _pkv=sel&&sel.closest('.kv-pm');if(_pkv)_pmSet(_pkv,p.payDetail||'');   // 붙여넣은 글의 포인트 이름 등 → 세부 수단 칸
   }
   if(!p){
     document.getElementById('gptModeArea')?.classList.remove('qc-parsed');
@@ -8317,7 +8327,7 @@ const _addSaveCore=async()=>{
     store:(p.store||'').trim(),
     category:finalCat,
     paymentMethod:document.getElementById('payMethod').value,
-    paymentDetail:document.getElementById('payMethod').value==='other'?(_addPayDetail||''):'',
+    paymentDetail:_pmValue(document.getElementById('payMethod').closest('.kv-pm')),
     paidBy:document.getElementById('payerInp').value.trim()||getMyName(),
     total:p.total||0,
     items:cleanItems,
@@ -8771,7 +8781,7 @@ function clearInputs(){
   document.getElementById('gyeongjoFields').style.display='none';
   clearPhoto();
   _currentParsed=null;
-  _addPayDetail='';
+  {const _kv=document.getElementById('payMethod')?.closest('.kv-pm');if(_kv)_pmSet(_kv,'');}
   _catAutoFilled=false;
   _updateCatHint();
   updatePreview();
@@ -8944,15 +8954,6 @@ function _gjPerson(){return (document.getElementById('gjPersonInp').value||'').t
   gjPerson.addEventListener('input',_updateGjHint);
   gjRel.addEventListener('input',_updateGjHint);
 })();
-document.addEventListener('change',e=>{ // 상세: 결제수단이 '기타'일 때만 결제 상세 칸을 보인다
-  const t=e.target;if(!t||!t.matches||!t.matches('select[data-field="paymentMethod"]'))return;
-  const kv=document.getElementById('dPayDetKv');if(kv)kv.hidden=!(t.value==='other'||(kv.querySelector('input')||{}).value);
-});
-function _addPaySubSync(){ // 결제수단 칸 아래: 기타 + 결제 상세가 있으면 그 글자(예: 네이버페이 포인트)
-  const el=document.getElementById('addPaySub'),sel=document.getElementById('payMethod');if(!el||!sel)return;
-  const on=sel.value==='other'&&!!_addPayDetail;el.hidden=!on;el.textContent=on?_addPayDetail:'';
-}
-document.addEventListener('change',e=>{if(e.target&&e.target.id==='payMethod')_addPaySubSync();});
 function _freshAddScreen(){
   if(_addSaving)return;
   const direct=_inputMode==='direct';
@@ -12420,8 +12421,7 @@ async function renderDetail(){
       ${_dateTimeKvHtml(r.date||'',r.time||'')}
       ${detailCategoryKvHtml(r.category||'')}
       <div class="kv"><div class="kv-lbl">결제자</div><select id="dPayerSel" class="kv-inp" aria-label="결제자"></select><input type="hidden" class="kv-inp" id="dPayerInp" data-field="paidBy" value="${escapeHtml(r.paidBy||'')}"/></div>
-      ${kvHtml('결제수단','paymentMethod',r.paymentMethod||'card','select',[['card','카드'],['cash','현금'],['transfer','계좌이체'],['other','기타']])}
-      <div class="kv" id="dPayDetKv"${(r.paymentMethod==='other'||r.paymentDetail)?'':' hidden'}><div class="kv-lbl">결제 상세</div><input class="kv-inp" type="text" data-field="paymentDetail" value="${escapeHtml(r.paymentDetail||'')}" placeholder="예: 네이버페이 포인트"/></div>
+      <div class="kv kv-pm${r.paymentMethod==='other'?' pm-on':''}"><div class="kv-lbl">결제수단</div><div class="pm-row"><select class="kv-inp pm-main" data-field="paymentMethod" aria-label="결제수단">${[['card','카드'],['cash','현금'],['transfer','계좌이체'],['other','기타']].map(([v,t])=>`<option value="${v}"${v===(r.paymentMethod||'card')?' selected':''}>${t}</option>`).join('')}</select><div class="pm-sub"${r.paymentMethod==='other'?'':' hidden'}><select class="kv-inp pm-sub-sel" aria-label="세부 수단" data-kvs-title="세부 수단">${_PM_SUB_OPTS}</select><input class="kv-inp pm-sub-txt" type="text" data-field="paymentDetail" value="${escapeHtml(r.paymentDetail||'')}" placeholder="예: 네이버페이 포인트" autocomplete="off" hidden/><button type="button" class="pm-sub-btn" aria-label="세부 수단 목록" hidden><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></div></div></div>
       <div class="kv full">
         <div class="kv-lbl">참석자</div>
         <input id="dParticipants" class="kv-inp" type="text" value="${escapeHtml((r.participants||[]).join(', '))}" placeholder="예: 철수, 영희, 민준"/>
@@ -12545,10 +12545,11 @@ async function renderDetail(){
   // 선불권 결제 영수증은 원장에서 금액을 관리한다. 일반 상세에서 핵심 필드를
   // 바꾸면 잔액과 지출이 달라지므로 읽기 전용으로 두고 메모·사진만 편집한다.
   const prepaidLink=prepaidRecords.find(e=>e.type==='event'&&e.receiptId===r.id);
+  body.querySelectorAll('.kv-pm').forEach(kv=>_pmSet(kv,r.paymentDetail));   // 저장된 결제 상세 → 세부 수단 목록/입력칸
   if(!prepaidLink&&typeof advDecorateReceipt==='function')advDecorateReceipt(body,r);
   if(typeof mnlDecorateReceipt==='function')mnlDecorateReceipt(body,r);
   if(prepaidLink){
-    body.querySelectorAll('[data-field="store"],[data-field="date"],[data-field="time"],[data-field="category"],[data-field="paymentMethod"],#dTotalAmt,#addItemBtn,#pasteItemsBtn,.item-del,.item-name-inp,.item-num-inp').forEach(el=>el.disabled=true);
+    body.querySelectorAll('[data-field="store"],[data-field="date"],[data-field="time"],[data-field="category"],[data-field="paymentMethod"],.pm-sub-sel,.pm-sub-txt,#dTotalAmt,#addItemBtn,#pasteItemsBtn,.item-del,.item-name-inp,.item-num-inp').forEach(el=>el.disabled=true);
     body.querySelector('.detail-cat-trigger')?.setAttribute('disabled','');
     body.querySelector('.detail-expense-block')?.insertAdjacentHTML('beforebegin','<div class="alert">선불권 결제 기록입니다. 금액·날짜는 선불권에서 관리해 주세요.</div>');
   }
@@ -13185,6 +13186,34 @@ document.addEventListener('keydown',e=>{
 },true);
 window.addEventListener('resize',()=>{_timeClose(false);_dateClose(false);});
 document.addEventListener('scroll',e=>{if(_datePicker?.portal&&!_datePicker.pop.contains(e.target))_dateClose(false);if(_timePicker&&!_timePicker.mobile&&!_timePicker.pop.contains(e.target))_timeClose(false);},true);
+// ── 결제수단 '기타' → 같은 칸 안에서 세부 수단(포인트·상품권·간편결제·직접 입력) 고르기. 저장 값은 기존 paymentDetail 글자 하나(형식 변경 없음).
+const _PM_SUB={pt:'포인트',gift:'상품권·쿠폰',pay:'간편결제'};
+const _PM_SUB_OPTS='<option value="">선택 안 함</option><option value="pt">포인트</option><option value="gift">상품권·쿠폰</option><option value="pay">간편결제 (페이·머니)</option><option value="__custom">직접 입력…</option>';
+document.querySelectorAll('select.pm-sub-sel').forEach(x=>{if(!x.options.length)x.innerHTML=_PM_SUB_OPTS;});
+function _pmKv(el){return el&&el.closest?el.closest('.kv-pm'):null;}
+function _pmValue(kv){const m=kv&&kv.querySelector('select.pm-main'),t=kv&&kv.querySelector('.pm-sub-txt');return m&&m.value==='other'&&t?t.value.trim():'';}
+function _pmSync(kv,keep){ // 보이기/숨기기 + (keep이 아니면) 입력칸 값을 선택에 맞춘다
+  const m=kv.querySelector('select.pm-main'),sub=kv.querySelector('.pm-sub'),ss=kv.querySelector('.pm-sub-sel'),tx=kv.querySelector('.pm-sub-txt'),bt=kv.querySelector('.pm-sub-btn');
+  if(!m||!sub||!ss||!tx)return;
+  const other=m.value==='other',custom=other&&ss.value==='__custom';
+  sub.hidden=!other;kv.classList.toggle('pm-on',other);ss.hidden=custom;tx.hidden=!custom;if(bt)bt.hidden=!custom;
+  if(keep)return;
+  const want=!other?'':custom?tx.value:(ss.value?_PM_SUB[ss.value]:'');
+  if(tx.value!==want){tx.value=want;tx.dispatchEvent(new Event('input',{bubbles:true}));}
+}
+function _pmSet(kv,detail){ // 저장된 글자 → 목록 선택(포인트…)이거나 직접 입력 값
+  const ss=kv.querySelector('.pm-sub-sel'),tx=kv.querySelector('.pm-sub-txt');if(!ss||!tx)return;
+  const d=String(detail||'').trim(),key=Object.keys(_PM_SUB).find(k=>_PM_SUB[k]===d);
+  ss.value=key||(d?'__custom':'');tx.value=d;_pmSync(kv,true);
+}
+document.addEventListener('change',e=>{
+  const t=e.target;if(!t||!t.matches||!t.matches('select.pm-main,select.pm-sub-sel'))return;
+  const kv=_pmKv(t);if(!kv)return;
+  const tx=kv.querySelector('.pm-sub-txt');
+  if(t.classList.contains('pm-sub-sel')&&t.value==='__custom'&&tx&&Object.values(_PM_SUB).includes(tx.value))tx.value='';   // 목록에서 직접 입력으로 넘어오면 비워서 바로 쓰게
+  _pmSync(kv);
+  if(t.classList.contains('pm-sub-sel')&&t.value==='__custom'&&tx)setTimeout(()=>{try{tx.focus();}catch(_){}} ,0);
+});
 const _KVS='.detail-kv-grid .kv select.kv-inp';
 let _kvsCur=null;
 function _kvsClose(focus){
@@ -13196,7 +13225,7 @@ function _kvsOpen(sel){
   const kv=sel.closest('.kv');if(!kv||sel.disabled)return;
   if(_kvsCur&&_kvsCur.sel===sel){_kvsClose(true);return;}
   _kvsClose();_timeClose();_dateClose();_closeAnyCategoryPicker();
-  const lbl=(kv.querySelector('.kv-lbl')?.firstChild?.textContent||sel.getAttribute('aria-label')||'').trim();
+  const lbl=(sel.dataset.kvsTitle||kv.querySelector('.kv-lbl')?.firstChild?.textContent||sel.getAttribute('aria-label')||'').trim();
   const ck='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
   let sep=false;
   const rows=[...sel.options].filter(o=>!o.disabled&&!o.hidden).map(o=>{
@@ -13230,7 +13259,14 @@ function _kvsOpen(sel){
 document.addEventListener('click',e=>{
   const t=e.target;if(!t||!t.closest)return;
   if(_kvsCur&&_kvsCur.pop.contains(t))return;
-  const kv=t.closest('.detail-kv-grid .kv'),sel=kv&&kv.querySelector(':scope>select.kv-inp');
+  const kv=t.closest('.detail-kv-grid .kv');
+  if(kv&&kv.classList.contains('kv-pm')){ // 결제수단 칸: 왼쪽 = 결제수단 목록, 오른쪽(기타일 때) = 세부 수단 목록, 직접 입력칸은 글자 입력
+    if(t.closest('.pm-sub-txt')){_kvsClose();return;}
+    const sb=t.closest('.pm-sub');
+    if(sb&&!sb.hidden){_kvsOpen(kv.querySelector('.pm-sub-sel'));return;}
+    _kvsOpen(kv.querySelector('select.pm-main'));return;
+  }
+  const sel=kv&&kv.querySelector(':scope>select.kv-inp');
   if(sel){_kvsOpen(sel);return;}
   _kvsClose();
 });
