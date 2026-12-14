@@ -229,6 +229,12 @@ const ok=(name,cond,extra)=>{if(!cond)fails.push(name+(extra?` (${extra})`:''));
         ok(tag+'월(달력)로 돌아오면 격자 복귀·라벨 월',await p.evaluate(()=>document.querySelector('.mcal-cal').getClientRects().length>0&&/\d+월$/.test(document.getElementById('mcalLabel').textContent)&&getComputedStyle(document.getElementById('mcalToday')).visibility==='visible'));
         await p.evaluate(()=>{_MCAL.ym=_todayYMD().slice(0,7);_MCAL.sel='';mcalPaintAll();});
       }
+      { // 품목 표 아래 링크: 사진·완료본 연결이 있으면 '영수증 ›', 없으면 '상세 ›'(기록 상세로 가는 링크는 그대로)
+        const lk=await p.evaluate(()=>{const mk=(id,x)=>Object.assign({id,date:'2026-12-01',time:'12:00',store:'가게'+id,total:1000,items:[{name:'메뉴',quantity:1,unitPrice:1000,amount:1000}],paidBy:'조상현',participants:['조상현','이영환']},x);
+          const h=_dpxRowsHtml({id:'u',recs:[mk('p',{imageId:'img_1'}),mk('q',{scanPath:'/a/b.jpg'}),mk('r',{})]},{rc:new Set(),open:new Set()});
+          const d=document.createElement('div');d.innerHTML=h;return [...d.querySelectorAll('.dpx-rc-foot-link')].map(e=>e.textContent.trim());});
+        ok(tag+"링크 글자: 사진 있으면 '영수증 ›'·완료본 연결도 '영수증 ›'·둘 다 없으면 '상세 ›'",JSON.stringify(lk)==='["영수증›","영수증›","상세›"]',JSON.stringify(lk));
+      }
       ok(tag+'콘솔 오류 없음',errs.length===0,errs.slice(0,2).join(' | '));
       await ctx.close();
     }
